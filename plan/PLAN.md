@@ -231,6 +231,18 @@ Branch: generation `gen-20261111T150746Z-guitar-physics-research`; implementatio
 - Gate: G-LISTEN-2 (round 3, the last round)
 - Relevant decisions/claims: D-043, D-040, D-031
 
+### S-111 Attack ramp and round 4 (D-044)
+- Tier: Sonnet
+- Profile: software; audio=true
+- Depends on: G-LISTEN-2 round 3 response `extend-rounds` (owner), D-044
+- Inputs: D-044; T-054; `src/engine.cpp` (`v.attackTau`)
+- Actions: 1. Merge the generation branch. 2. Change the ramp factor from 1.2 to 0.6 in `v.attackTau`. 3. Run T-054 and the full suite on release, ASan and UBSan (regenerate `reports/asan_suite.txt` and `reports/ubsan_suite.txt`). 4. Build round 4 (seed 20261115), measure the pairs into `reports/a06_round4_measurements.md` and report every difference that remains, issue the bundle (new marker commit; round 3 moved to `round-3/`) and halt at G-LISTEN-2.
+- Outputs: `src/engine.cpp`; `reports/a06_round4_measurements.md`; round-4 evidence on `gate-evidence/G-LISTEN-2`
+- Evidence produced: T-054
+- Done when: all tests and CI pass; the bundle verifies from its zip.
+- Gate: G-LISTEN-2 (round 4 of the owner extension, rounds 4-5)
+- Relevant decisions/claims: D-044, D-043, D-031
+
 ### S-RETRO Retrospective
 - Tier: Opus (fresh context)
 - Profile: software; audio=true
