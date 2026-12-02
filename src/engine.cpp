@@ -481,7 +481,10 @@ struct Engine::Impl {
       v.noiseBuf[i] = (float)(lpY * env * noiseLin);
     }
     v.noisePos = 0;
-    v.attackTau = std::max(v.map.attackMs / 1000.0 / 3.0 * 1.2, 1e-5); // 10-90% rise ~2.197 tau
+    // Amendment 06 (D-044): G-LISTEN-2 rounds 1-3 showed a slower attack than the recordings. On 40 P1 notes
+    // (velocity >= 100, onset-aligned) the recordings' median 10-90% rise is 6.3 ms; the ramp factor 1.2/3 gave
+    // 10.3 ms. Factor 0.6/3 gives 6.5 ms. The frozen mapping (attackMs) is unchanged.
+    v.attackTau = std::max(v.map.attackMs / 1000.0 / 3.0 * 0.6, 1e-5); // 10-90% rise ~2.197 tau
     v.amplitude = v.map.amplitude;
     v.releaseFade = 1.0;
     v.stealFade = 1.0;
