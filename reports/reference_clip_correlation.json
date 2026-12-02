@@ -1,81 +1,118 @@
 {
- "round": 2,
- "seed": 20261113,
+ "round": 3,
+ "seed": 20261114,
  "threshold": 0.99,
  "all_ge_threshold": true,
- "min": 1.0,
+ "min_corr": 1.0,
+ "onset_check": "clip starts 5 ms before the analyser onset (|offset+5| <= 3 ms)",
  "pairs": [
   {
    "pair": 1,
    "midi": 71,
    "string": "D",
-   "corr": 1.0
+   "corr": 1.0,
+   "clip_start_s": 267.9678125,
+   "analyser_onset_s": 267.9728125,
+   "clip_start_minus_onset_ms": -5.0
   },
   {
    "pair": 2,
    "midi": 75,
    "string": "G",
-   "corr": 1.0
+   "corr": 1.0,
+   "clip_start_s": 355.913666667,
+   "analyser_onset_s": 355.91866666666664,
+   "clip_start_minus_onset_ms": -5.0
   },
   {
    "pair": 3,
    "midi": 76,
    "string": "G",
-   "corr": 1.0
+   "corr": 1.0,
+   "clip_start_s": 359.9455625,
+   "analyser_onset_s": 359.9505625,
+   "clip_start_minus_onset_ms": -5.0
   },
   {
    "pair": 4,
    "midi": 77,
    "string": "G",
-   "corr": 1.0
+   "corr": 1.0,
+   "clip_start_s": 363.9690625,
+   "analyser_onset_s": 363.9740625,
+   "clip_start_minus_onset_ms": -5.0
   },
   {
    "pair": 5,
    "midi": 76,
    "string": "B",
-   "corr": 1.0
+   "corr": 1.0,
+   "clip_start_s": 435.931854167,
+   "analyser_onset_s": 435.93685416666665,
+   "clip_start_minus_onset_ms": -5.0
   },
   {
    "pair": 6,
    "midi": 78,
    "string": "B",
-   "corr": 1.0
+   "corr": 1.0,
+   "clip_start_s": 443.987645833,
+   "analyser_onset_s": 443.9926458333333,
+   "clip_start_minus_onset_ms": -5.0
   },
   {
    "pair": 7,
    "midi": 79,
    "string": "B",
-   "corr": 1.0
+   "corr": 1.0,
+   "clip_start_s": 447.967583333,
+   "analyser_onset_s": 447.9725833333333,
+   "clip_start_minus_onset_ms": -5.0
   },
   {
    "pair": 8,
    "midi": 80,
    "string": "B",
-   "corr": 1.0
+   "corr": 1.0,
+   "clip_start_s": 451.99425,
+   "analyser_onset_s": 451.99925,
+   "clip_start_minus_onset_ms": -5.0
   },
   {
    "pair": 9,
    "midi": 81,
    "string": "B",
-   "corr": 1.0
+   "corr": 1.0,
+   "clip_start_s": 455.959520833,
+   "analyser_onset_s": 455.9645208333333,
+   "clip_start_minus_onset_ms": -5.0
   },
   {
    "pair": 10,
    "midi": 75,
    "string": "e",
-   "corr": 1.0
+   "corr": 1.0,
+   "clip_start_s": 503.957895833,
+   "analyser_onset_s": 503.96289583333333,
+   "clip_start_minus_onset_ms": -5.0
   },
   {
    "pair": 11,
    "midi": 83,
    "string": "e",
-   "corr": 1.0
+   "corr": 1.0,
+   "clip_start_s": 535.937083333,
+   "analyser_onset_s": 535.9420833333334,
+   "clip_start_minus_onset_ms": -5.0
   },
   {
    "pair": 12,
    "midi": 86,
    "string": "e",
-   "corr": 1.0
+   "corr": 1.0,
+   "clip_start_s": 548.024583333,
+   "analyser_onset_s": 548.0295833333333,
+   "clip_start_minus_onset_ms": -5.0
   }
  ]
 }
