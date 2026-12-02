@@ -493,3 +493,39 @@ int t053() {
   check(med(m3) >= 0.3 && med(m3) <= 2.5, "harmonic 3 modulation between 0.3 and 2.5 dB");
   return failures ? 1 : 0;
 }
+
+// T-054 (D-044): the attack of a plucked note rises as fast as the recordings'. On 40 onset-aligned P1 notes
+// (velocity >= 100) the median 10-90% rise of the 100 Hz zero-phase envelope of |x| is 6.3 ms; the engine's
+// ramp before D-044 gave 10.3 ms. Measured on the first 0.3 s of MIDI 45, 52 and 59 (velocity 100, default
+// parameters, 44.1 kHz): the median rise must lie in 4.0-8.5 ms (6.3 ms +- 2.2 ms, below the old 10.3 ms).
+static void t054Lowpass100(std::vector<double>& y, double fs) {
+  const double w = std::tan(M_PI * 100.0 / fs), k = std::sqrt(2.0) * w, d = 1.0 + k + w * w;
+  const double b0 = w * w / d, b1 = 2 * b0, b2 = b0, a1 = 2 * (w * w - 1.0) / d, a2 = (1.0 - k + w * w) / d;
+  for (int pass = 0; pass < 2; ++pass) {
+    double x1 = y.empty() ? 0 : y[0], x2 = x1, y1 = x1, y2 = x1;
+    for (double& v : y) { const double o = b0 * v + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = v; y2 = y1; y1 = o; v = o; }
+    std::reverse(y.begin(), y.end());
+  }
+}
+
+int t054() {
+  std::cout << "T-054 the attack rises as fast as the recordings' (D-044)\n";
+  const double fs = 44100.0;
+  std::vector<double> rises;
+  for (int midi : {45, 52, 59}) {
+    const auto r = renderText(noteEvents(midi, 100, 1.4), egb::ParameterSnapshot{}, fs);
+    check(r.status == "ok" && r.monoPcm.size() >= (size_t)(0.3 * fs), "render ok for MIDI " + std::to_string(midi));
+    std::vector<double> e;
+    for (size_t i = 0; i < (size_t)(0.3 * fs); ++i) e.push_back(std::abs((double)r.monoPcm[i]));
+    t054Lowpass100(e, fs);
+    double peak = 0; for (double v : e) peak = std::max(peak, v);
+    size_t i10 = 0, i90 = 0;
+    for (size_t i = 0; i < e.size(); ++i) if (e[i] >= 0.1 * peak) { i10 = i; break; }
+    for (size_t i = 0; i < e.size(); ++i) if (e[i] >= 0.9 * peak) { i90 = i; break; }
+    rises.push_back(1000.0 * (double)(i90 - i10) / fs);
+  }
+  std::sort(rises.begin(), rises.end());
+  std::cout << "  10-90% rise ms: " << rises[0] << " " << rises[1] << " " << rises[2] << "\n";
+  check(rises[1] >= 4.0 && rises[1] <= 8.5, "median 10-90% rise between 4.0 and 8.5 ms");
+  return failures ? 1 : 0;
+}

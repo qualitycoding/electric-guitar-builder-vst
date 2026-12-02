@@ -107,4 +107,4 @@ SC1–SC7 keep their v1 tests, except that T-001 → T-049 and T-011 → T-050 (
 
 Unchanged from v1: every declared platform maps to its CI job (linux-x64, windows-x64 with the D-014 waiver, macos-arm64, linux-arm64, alpine-x64, oldest-toolchain); the amendment adds the platform-independent `frozen-manifest` job (D-032).
 | T-053 | Integration: D-042 upper partials beat inside a one-second note (median residual level modulation of harmonics 2 and 3 between 0.3 and 2.5 dB, fundamental <= 0.15 dB). | S-109 |
-
+| T-054 | Integration: D-044 the 10-90% rise of the 100 Hz envelope of the first 0.3 s of default-parameter notes has a median between 4.0 and 8.5 ms (recordings: 6.3 ms). | S-111 |
