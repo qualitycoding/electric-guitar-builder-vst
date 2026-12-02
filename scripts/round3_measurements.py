@@ -30,8 +30,8 @@ for i, k in enumerate(key, 1):
 a = np.array(rows)
 names = ['10-90% attack time, ms', 'envelope peak after clip start, ms', 'envelope at clip start / peak', 'energy above 2 kHz, share of 0-50 ms, dB',
          'energy above 2 kHz, share of 0.2-0.7 s, dB', 'energy above 5 kHz, share of 0.2-0.7 s, dB', 'harmonic 2 level modulation, dB', 'harmonic 3 level modulation, dB'] + [f'harmonic {h} level re strongest (0.1-0.3 s), dB' for h in range(1, 7)]
-out = ['# Round 3 measurements on the written pairs (S-110, D-043)', '', 'Medians over the 12 pairs; "worse" counts pairs where the candidate is further from zero-difference than... see column.', '',
+out = ['# Round 4 measurements on the written pairs (S-111, D-044)', '', 'Medians over the 12 pairs; "worse" counts pairs where the candidate is further from zero-difference than... see column.', '',
        '| Measure | Reference | Candidate | Candidate higher in |', '|---|---|---|---|']
 for j, n in enumerate(names):
     out.append('| %s | %.2f | %.2f | %d/12 |' % (n, np.median(a[:, 0, j]), np.median(a[:, 1, j]), (a[:, 1, j] > a[:, 0, j]).sum()))
-open('reports/a05_round3_measurements.md', 'w').write('\n'.join(out) + '\n'); print('\n'.join(out[4:]))
+open('reports/a06_round4_measurements.md', 'w').write('\n'.join(out) + '\n'); print('\n'.join(out[4:]))

@@ -1,62 +1,62 @@
-ok   demos/a03/listen/demo_body_type-1.wav samples=295912 peak=0.3917 rms_dbfs=-23.0
-ok   demos/a03/listen/demo_body_type-2.wav samples=295912 peak=0.3912 rms_dbfs=-23.1
-ok   demos/a03/listen/demo_body_type-3.wav samples=295912 peak=0.3849 rms_dbfs=-23.9
-ok   demo_body_type-1.wav vs demo_body_type-2.wav: max |diff| = 0.00549
-ok   demo_body_type-1.wav vs demo_body_type-3.wav: max |diff| = 0.0554
-ok   demo_body_type-2.wav vs demo_body_type-3.wav: max |diff| = 0.0527
-ok   demos/a03/listen/demo_neck_joint-1.wav samples=295912 peak=0.3913 rms_dbfs=-23.0
-ok   demos/a03/listen/demo_neck_joint-2.wav samples=295912 peak=0.3913 rms_dbfs=-23.0
-ok   demos/a03/listen/demo_neck_joint-3.wav samples=295912 peak=0.3913 rms_dbfs=-23.0
-ok   demo_neck_joint-1.wav vs demo_neck_joint-2.wav: max |diff| = 0.000462
-ok   demo_neck_joint-1.wav vs demo_neck_joint-3.wav: max |diff| = 0.00361
-ok   demo_neck_joint-2.wav vs demo_neck_joint-3.wav: max |diff| = 0.00315
-ok   demos/a03/listen/demo_palm_mute-1.wav samples=189631 peak=0.4023 rms_dbfs=-23.0
-ok   demos/a03/listen/demo_palm_mute-2.wav samples=189631 peak=0.2628 rms_dbfs=-27.9
-ok   demos/a03/listen/demo_palm_mute-3.wav samples=189631 peak=0.2219 rms_dbfs=-32.0
-ok   demos/a03/listen/demo_palm_mute-4.wav samples=189631 peak=0.2042 rms_dbfs=-34.9
-ok   demos/a03/listen/demo_palm_mute-5.wav samples=189631 peak=0.2033 rms_dbfs=-36.2
-ok   demo_palm_mute-1.wav vs demo_palm_mute-2.wav: max octave-band diff = 4.76 dB
-ok   demo_palm_mute-1.wav vs demo_palm_mute-3.wav: max octave-band diff = 8.90 dB
-ok   demo_palm_mute-1.wav vs demo_palm_mute-4.wav: max octave-band diff = 11.75 dB
-ok   demo_palm_mute-1.wav vs demo_palm_mute-5.wav: max octave-band diff = 13.07 dB
-ok   demo_palm_mute-2.wav vs demo_palm_mute-3.wav: max octave-band diff = 4.14 dB
-ok   demo_palm_mute-2.wav vs demo_palm_mute-4.wav: max octave-band diff = 6.99 dB
-ok   demo_palm_mute-2.wav vs demo_palm_mute-5.wav: max octave-band diff = 8.31 dB
-ok   demo_palm_mute-3.wav vs demo_palm_mute-4.wav: max octave-band diff = 2.84 dB
-ok   demo_palm_mute-3.wav vs demo_palm_mute-5.wav: max octave-band diff = 4.17 dB
-ok   demo_palm_mute-4.wav vs demo_palm_mute-5.wav: max octave-band diff = 1.33 dB
-ok   demos/a03/listen/demo_pick_angle-1.wav samples=220501 peak=0.4235 rms_dbfs=-23.0
-ok   demos/a03/listen/demo_pick_angle-2.wav samples=220501 peak=0.4178 rms_dbfs=-23.0
-ok   demos/a03/listen/demo_pick_angle-3.wav samples=220501 peak=0.4041 rms_dbfs=-23.1
-ok   demos/a03/listen/demo_pick_angle-4.wav samples=220501 peak=0.5224 rms_dbfs=-23.1
-ok   demo_pick_angle-1.wav vs demo_pick_angle-2.wav: max octave-band diff = 3.36 dB
-ok   demo_pick_angle-1.wav vs demo_pick_angle-3.wav: max octave-band diff = 6.73 dB
-ok   demo_pick_angle-1.wav vs demo_pick_angle-4.wav: max octave-band diff = 10.10 dB
-ok   demo_pick_angle-2.wav vs demo_pick_angle-3.wav: max octave-band diff = 3.37 dB
-ok   demo_pick_angle-2.wav vs demo_pick_angle-4.wav: max octave-band diff = 6.74 dB
-ok   demo_pick_angle-3.wav vs demo_pick_angle-4.wav: max octave-band diff = 3.36 dB
-ok   demos/a03/listen/demo_pickup_load-1.wav samples=295912 peak=0.3576 rms_dbfs=-23.8
-ok   demos/a03/listen/demo_pickup_load-2.wav samples=295912 peak=0.3773 rms_dbfs=-23.3
-ok   demos/a03/listen/demo_pickup_load-3.wav samples=295912 peak=0.3881 rms_dbfs=-23.0
-ok   demos/a03/listen/demo_pickup_load-4.wav samples=295912 peak=0.3472 rms_dbfs=-24.1
-ok   demos/a03/listen/demo_pickup_load-5.wav samples=295912 peak=0.3827 rms_dbfs=-23.1
-ok   demo_pickup_load-1.wav vs demo_pickup_load-2.wav: max octave-band diff = 1.48 dB
-ok   demo_pickup_load-1.wav vs demo_pickup_load-3.wav: max octave-band diff = 2.72 dB
-ok   demo_pickup_load-1.wav vs demo_pickup_load-4.wav: max octave-band diff = 2.70 dB
-ok   demo_pickup_load-1.wav vs demo_pickup_load-5.wav: max octave-band diff = 4.29 dB
+ok   demos/a03/listen/demo_body_type-1.wav samples=295912 peak=0.4063 rms_dbfs=-23.0
+ok   demos/a03/listen/demo_body_type-2.wav samples=295912 peak=0.4060 rms_dbfs=-23.1
+ok   demos/a03/listen/demo_body_type-3.wav samples=295912 peak=0.4020 rms_dbfs=-23.9
+ok   demo_body_type-1.wav vs demo_body_type-2.wav: max |diff| = 0.00544
+ok   demo_body_type-1.wav vs demo_body_type-3.wav: max |diff| = 0.0549
+ok   demo_body_type-2.wav vs demo_body_type-3.wav: max |diff| = 0.0522
+ok   demos/a03/listen/demo_neck_joint-1.wav samples=295912 peak=0.4059 rms_dbfs=-23.0
+ok   demos/a03/listen/demo_neck_joint-2.wav samples=295912 peak=0.4059 rms_dbfs=-23.0
+ok   demos/a03/listen/demo_neck_joint-3.wav samples=295912 peak=0.4059 rms_dbfs=-23.0
+ok   demo_neck_joint-1.wav vs demo_neck_joint-2.wav: max |diff| = 0.000458
+ok   demo_neck_joint-1.wav vs demo_neck_joint-3.wav: max |diff| = 0.00358
+ok   demo_neck_joint-2.wav vs demo_neck_joint-3.wav: max |diff| = 0.00312
+ok   demos/a03/listen/demo_palm_mute-1.wav samples=189631 peak=0.3995 rms_dbfs=-23.0
+ok   demos/a03/listen/demo_palm_mute-2.wav samples=189631 peak=0.2654 rms_dbfs=-27.8
+ok   demos/a03/listen/demo_palm_mute-3.wav samples=189631 peak=0.2359 rms_dbfs=-31.7
+ok   demos/a03/listen/demo_palm_mute-4.wav samples=189631 peak=0.2340 rms_dbfs=-34.3
+ok   demos/a03/listen/demo_palm_mute-5.wav samples=189631 peak=0.2325 rms_dbfs=-35.4
+ok   demo_palm_mute-1.wav vs demo_palm_mute-2.wav: max octave-band diff = 4.68 dB
+ok   demo_palm_mute-1.wav vs demo_palm_mute-3.wav: max octave-band diff = 8.62 dB
+ok   demo_palm_mute-1.wav vs demo_palm_mute-4.wav: max octave-band diff = 11.18 dB
+ok   demo_palm_mute-1.wav vs demo_palm_mute-5.wav: max octave-band diff = 12.32 dB
+ok   demo_palm_mute-2.wav vs demo_palm_mute-3.wav: max octave-band diff = 3.94 dB
+ok   demo_palm_mute-2.wav vs demo_palm_mute-4.wav: max octave-band diff = 6.50 dB
+ok   demo_palm_mute-2.wav vs demo_palm_mute-5.wav: max octave-band diff = 7.64 dB
+ok   demo_palm_mute-3.wav vs demo_palm_mute-4.wav: max octave-band diff = 2.56 dB
+ok   demo_palm_mute-3.wav vs demo_palm_mute-5.wav: max octave-band diff = 3.71 dB
+ok   demo_palm_mute-4.wav vs demo_palm_mute-5.wav: max octave-band diff = 1.14 dB
+ok   demos/a03/listen/demo_pick_angle-1.wav samples=220501 peak=0.4303 rms_dbfs=-23.0
+ok   demos/a03/listen/demo_pick_angle-2.wav samples=220501 peak=0.4275 rms_dbfs=-23.0
+ok   demos/a03/listen/demo_pick_angle-3.wav samples=220501 peak=0.4177 rms_dbfs=-23.0
+ok   demos/a03/listen/demo_pick_angle-4.wav samples=220501 peak=0.5206 rms_dbfs=-23.0
+ok   demo_pick_angle-1.wav vs demo_pick_angle-2.wav: max octave-band diff = 3.34 dB
+ok   demo_pick_angle-1.wav vs demo_pick_angle-3.wav: max octave-band diff = 6.70 dB
+ok   demo_pick_angle-1.wav vs demo_pick_angle-4.wav: max octave-band diff = 10.05 dB
+ok   demo_pick_angle-2.wav vs demo_pick_angle-3.wav: max octave-band diff = 3.35 dB
+ok   demo_pick_angle-2.wav vs demo_pick_angle-4.wav: max octave-band diff = 6.70 dB
+ok   demo_pick_angle-3.wav vs demo_pick_angle-4.wav: max octave-band diff = 3.35 dB
+ok   demos/a03/listen/demo_pickup_load-1.wav samples=295912 peak=0.3710 rms_dbfs=-23.8
+ok   demos/a03/listen/demo_pickup_load-2.wav samples=295912 peak=0.3886 rms_dbfs=-23.3
+ok   demos/a03/listen/demo_pickup_load-3.wav samples=295912 peak=0.3993 rms_dbfs=-23.0
+ok   demos/a03/listen/demo_pickup_load-4.wav samples=295912 peak=0.3599 rms_dbfs=-24.1
+ok   demos/a03/listen/demo_pickup_load-5.wav samples=295912 peak=0.3907 rms_dbfs=-23.1
+ok   demo_pickup_load-1.wav vs demo_pickup_load-2.wav: max octave-band diff = 1.47 dB
+ok   demo_pickup_load-1.wav vs demo_pickup_load-3.wav: max octave-band diff = 2.71 dB
+ok   demo_pickup_load-1.wav vs demo_pickup_load-4.wav: max octave-band diff = 2.72 dB
+ok   demo_pickup_load-1.wav vs demo_pickup_load-5.wav: max octave-band diff = 4.34 dB
 ok   demo_pickup_load-2.wav vs demo_pickup_load-3.wav: max octave-band diff = 1.24 dB
-ok   demo_pickup_load-2.wav vs demo_pickup_load-4.wav: max octave-band diff = 2.26 dB
-ok   demo_pickup_load-2.wav vs demo_pickup_load-5.wav: max octave-band diff = 5.25 dB
-ok   demo_pickup_load-3.wav vs demo_pickup_load-4.wav: max octave-band diff = 3.50 dB
-ok   demo_pickup_load-3.wav vs demo_pickup_load-5.wav: max octave-band diff = 5.78 dB
-ok   demo_pickup_load-4.wav vs demo_pickup_load-5.wav: max octave-band diff = 6.98 dB
-ok   demos/a03/listen/demo_pluck_position-1.wav samples=295912 peak=0.5123 rms_dbfs=-23.0
-ok   demos/a03/listen/demo_pluck_position-2.wav samples=295912 peak=0.1286 rms_dbfs=-32.7
-ok   demos/a03/listen/demo_pluck_position-3.wav samples=295912 peak=0.0841 rms_dbfs=-37.8
-ok   demos/a03/listen/demo_pluck_position-4.wav samples=295912 peak=0.0728 rms_dbfs=-40.7
+ok   demo_pickup_load-2.wav vs demo_pickup_load-4.wav: max octave-band diff = 2.25 dB
+ok   demo_pickup_load-2.wav vs demo_pickup_load-5.wav: max octave-band diff = 5.32 dB
+ok   demo_pickup_load-3.wav vs demo_pickup_load-4.wav: max octave-band diff = 3.49 dB
+ok   demo_pickup_load-3.wav vs demo_pickup_load-5.wav: max octave-band diff = 5.85 dB
+ok   demo_pickup_load-4.wav vs demo_pickup_load-5.wav: max octave-band diff = 7.06 dB
+ok   demos/a03/listen/demo_pluck_position-1.wav samples=295912 peak=0.5357 rms_dbfs=-23.0
+ok   demos/a03/listen/demo_pluck_position-2.wav samples=295912 peak=0.1334 rms_dbfs=-32.7
+ok   demos/a03/listen/demo_pluck_position-3.wav samples=295912 peak=0.0832 rms_dbfs=-37.8
+ok   demos/a03/listen/demo_pluck_position-4.wav samples=295912 peak=0.0715 rms_dbfs=-40.7
 ok   demo_pluck_position-1.wav vs demo_pluck_position-2.wav: max octave-band diff = 10.92 dB
 ok   demo_pluck_position-1.wav vs demo_pluck_position-3.wav: max octave-band diff = 17.09 dB
-ok   demo_pluck_position-1.wav vs demo_pluck_position-4.wav: max octave-band diff = 20.60 dB
+ok   demo_pluck_position-1.wav vs demo_pluck_position-4.wav: max octave-band diff = 20.59 dB
 ok   demo_pluck_position-2.wav vs demo_pluck_position-3.wav: max octave-band diff = 6.17 dB
 ok   demo_pluck_position-2.wav vs demo_pluck_position-4.wav: max octave-band diff = 9.68 dB
 ok   demo_pluck_position-3.wav vs demo_pluck_position-4.wav: max octave-band diff = 3.51 dB
