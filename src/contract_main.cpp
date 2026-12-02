@@ -1612,6 +1612,35 @@ std::vector<float> resampleLinear(const std::vector<float>& x, double fsIn, doub
   return out;
 }
 
+// D-043: onset of a reference note, as scripts/analyse_reference.py `analyse` finds it: the 20 Hz zero-phase
+// envelope of |x| in +-120 ms around the MIDI time, first crossing of 20% of its peak, extended back to the last
+// sample below 5% of the peak within 50 ms. Returns the sample index of the onset.
+static void lowpass20(std::vector<double>& y, double fs) {
+  // 2nd-order Butterworth low-pass at 20 Hz (bilinear), applied forward and backward (zero phase)
+  const double w = std::tan(M_PI * 20.0 / fs), k = std::sqrt(2.0) * w, d = 1.0 + k + w * w;
+  const double b0 = w * w / d, b1 = 2 * b0, b2 = b0, a1 = 2 * (w * w - 1.0) / d, a2 = (1.0 - k + w * w) / d;
+  for (int pass = 0; pass < 2; ++pass) {
+    double x1 = y.empty() ? 0 : y[0], x2 = x1, y1 = x1, y2 = x1;  // start from the first sample (no step transient)
+    for (double& v : y) { const double o = b0 * v + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = v; y2 = y1; y1 = o; v = o; }
+    std::reverse(y.begin(), y.end());
+  }
+}
+
+size_t detectOnset(const std::vector<float>& x, double fs, double midiStart) {
+  const long centre = (long)(midiStart * fs), span = (long)(0.12 * fs);
+  const long lo = std::max(0L, centre - span), hi = std::min((long)x.size(), centre + span);
+  std::vector<double> env; for (long i = lo; i < hi; ++i) env.push_back(std::abs((double)x[(size_t)i]));
+  lowpass20(env, fs);
+  double peak = 0; for (double v : env) peak = std::max(peak, v);
+  long onset = lo;
+  for (size_t i = 0; i < env.size(); ++i) if (env[i] > 0.20 * peak) { onset = lo + (long)i; break; }
+  const long backLo = std::max(0L, onset - (long)(0.05 * fs));
+  std::vector<double> back; for (long i = backLo; i <= onset; ++i) back.push_back(std::abs((double)x[(size_t)i]));
+  lowpass20(back, fs);
+  long last = -1; for (size_t i = 0; i < back.size(); ++i) if (back[i] < 0.05 * peak) last = (long)i;
+  return (size_t)(backLo + (last >= 0 ? last + 1 : 0));
+}
+
 // D-040: windowed-sinc (Hann, +-32 input taps at the lower rate) resampling of `seconds` of
 // source starting at sample `from`; samples past the end read as zero. Output length is
 // round(seconds * fsOut).
@@ -1636,6 +1665,20 @@ std::vector<float> resampleWindow(const std::vector<float>& x, double fsIn, doub
     y[n] = (float)acc;
   }
   return y;
+}
+
+// D-043: the P2 recordings are 11-20 dB darker above 2 kHz than P1 (median energy share above 2 kHz at MIDI 70-90:
+// -43 vs -23 dB), and the default configuration is far brighter than both. The candidate side of every pair uses the
+// configuration that best matches P2 among the existing parameters (scripts/fit_p2_config.py, fitted on 30 P2 notes
+// that are not among the 12 pair notes: mean error 41.8 dB for the default-like setup, 18.9 dB for this one):
+// three humbuckers in series, 2000 pF cable.
+egb::ParameterSnapshot p2Config() {
+  egb::ParameterSnapshot p;
+  p.pickupType = {2, 2, 2};
+  p.pickupEnabled = {true, true, true};
+  p.pickupCombination = 1;
+  p.cableCapacitancePf = 2000.0;
+  return p;
 }
 
 int t027() {
@@ -1684,6 +1727,7 @@ int t027() {
                         (gate == "G-LISTEN-2" && round >= 1 && pairSeed == 20261111ull + (std::uint64_t)round);
   check(sOk && seedRule, "pairs/SEED.json names a gate, round and seed that follow the gate's seed rule");
   if (!seedRule) return 1;
+  std::ostringstream onsets;  // clip start times (s) for the independent correlation check
   CaseRng rng(pairSeed); // seeded side assignment (D-009)
   std::vector<int> sides;
   for (int i = 0; i < 12; ++i) sides.push_back((int)(rng.next() & 1));
@@ -1698,14 +1742,19 @@ int t027() {
     // D-040: the source window is 1.0 s of reference time resampled from ref.fs to fsOut
     // (windowed-sinc, lowpass at the lower Nyquist); copying fsOut samples unchanged would
     // play a 48 kHz recording 1.0884x fast.
-    std::vector<float> refClip = resampleWindow(ref.samples, ref.fs, fsOut, (size_t)(start * ref.fs), 1.0);
+    // D-043: the clip starts 5 ms before the detected onset (the real onset precedes the MIDI time by about 25 ms,
+    // so cutting at the MIDI time removed the pick attack), and the candidate note starts at the same 5 ms.
+    const size_t onsetSample = detectOnset(ref.samples, ref.fs, start);
+    const size_t clipStart = onsetSample > (size_t)(0.005 * ref.fs) ? onsetSample - (size_t)(0.005 * ref.fs) : 0;
+    onsets.precision(12); onsets << (i ? "," : "") << (double)clipStart / ref.fs;
+    std::vector<float> refClip = resampleWindow(ref.samples, ref.fs, fsOut, clipStart, 1.0);
     // D-039: render the candidate on the string the reference was played on (P2 track name).
     const std::string sname = n["string"].str;
     const int ch = sname == "e" ? 1 : sname == "B" ? 2 : sname == "G" ? 3 : sname == "D" ? 4 : sname == "A" ? 5 : sname == "E" ? 6 : 16;
     check(ch != 16, "reference string name recognised: " + sname);
     std::ostringstream ce; ce.precision(10);
-    ce << "0.000000 note_on " << midi << " " << vel << " " << ch << "\n1.4 note_off " << midi << " 0 " << ch << "\n";
-    auto candFull = renderText(ce.str(), egb::ParameterSnapshot{}, fsOut, pairSeed);
+    ce << "0.005000 note_on " << midi << " " << vel << " " << ch << "\n1.4 note_off " << midi << " 0 " << ch << "\n";
+    auto candFull = renderText(ce.str(), p2Config(), fsOut, pairSeed);
     if (candFull.monoPcm.size() < (size_t)fsOut) { check(false, "candidate long enough"); break; }
     std::vector<float> candClip(candFull.monoPcm.begin(), candFull.monoPcm.begin() + (size_t)fsOut);
     normaliseRms(refClip, -23.0);
@@ -1721,6 +1770,7 @@ int t027() {
     ++made;
   }
   check(made == 12, "12 pairs written");
+  { std::ofstream of("/tmp/egb_p2_onsets.json"); of.precision(12); of << "[" << onsets.str() << "]"; }
   // D-040: every written reference side must correlate >= 0.99 with an independent decode
   // (soundfile + polyphase resampling) of its source window; the last 10 ms (fade) are excluded.
   {
@@ -1730,15 +1780,21 @@ int t027() {
         "import json, numpy as np, soundfile as sf\n"
         "from math import gcd\n"
         "from scipy.signal import resample_poly\n"
+        "import sys\n"
+        "sys.path.insert(0, '" + repo("scripts") + "')\n"
+        "from analyse_reference import analyse\n"
         "x, fs = sf.read('" + refCache("P2/audio/directinput/directinput_allsinglenotes.wav") + "')\n"
         "x = x.mean(axis=1) if x.ndim > 1 else x\n"
         "notes = json.load(open('/tmp/egb_p2_notes.json'))\n"
+        "onsets = json.load(open('/tmp/egb_p2_onsets.json'))\n"
         "sides = [" + sideList + "]\n"
         "g = gcd(int(fs), 44100); up, down = 44100 // g, int(fs) // g\n"
         "worst = 1.0\n"
         "for i, n in enumerate(notes, 1):\n"
         "    a, r = sf.read('" + repo("pairs") + "/pair_%d_%s.wav' % (i, 'A' if sides[i - 1] == 0 else 'B'))\n"
-        "    s = int(n['start'] * fs)\n"
+        "    py = analyse({**n, 'midi': n['midi']}, x, fs)['onset_seconds']\n"
+        "    if abs(py - (onsets[i - 1] + 0.005)) > 0.003: worst = 0.0\n"
+        "    s = int(round(onsets[i - 1] * fs))\n"
         "    ref = resample_poly(x[s:s + int(fs)], up, down)[:44100]\n"
         "    m = min(len(a), len(ref)) - 441\n"
         "    worst = min(worst, float(np.corrcoef(a[:m], ref[:m])[0, 1]))\n"
@@ -1747,7 +1803,7 @@ int t027() {
     check(std::system(chk.c_str()) == 0, "reference-side correlation script ran");
     bool cOk;
     const double worstCorr = std::atof(readFile("/tmp/egb_p2_corr.txt", &cOk).c_str());
-    check(cOk && worstCorr >= 0.99, "every reference side correlates >= 0.99 with its source (worst " + std::to_string(worstCorr) + ")");
+    check(cOk && worstCorr >= 0.99, "every reference side correlates >= 0.99 with its source and starts within 3 ms of the analyser's onset + 5 ms (worst " + std::to_string(worstCorr) + ")");
   }
   // verify constraints on written files
   WavData chk;
