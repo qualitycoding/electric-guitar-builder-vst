@@ -1,19 +1,35 @@
-# GATE G-LISTEN-2: blind realism and demo acceptance for the amended engine (round 2)
+# GATE G-LISTEN-2: blind realism and demo acceptance (round 3, the last round)
 
-Implementation commit: `08d8270380288c21e3921392f95a1a019fe9177c` on `ccr-8c6ea14a-9nm7iz`. Seed `20261113` (`20261111 + round 2`). Pass condition (frozen before listening): **no more than 8 of 12 correct** and no unresolved realism finding. Round 1 (12/12 correct) is kept in `round-1/`; its answer key has been revealed, so this round uses a new seed and new pairs.
+Implementation commit: `32bff87b623356e413acde4244275cb22de06bac` on `ccr-8c6ea14a-9nm7iz`. Seed `20261114` (`20261111 + round 3`). Pass condition (frozen before listening): **no more than 8 of 12 correct** and no unresolved realism finding. Rounds 1 and 2 (12/12 each) are in `round-1/` and `round-2/`. After this round only `proceed` (if passed), `proceed-with-rescope`, `stop` or an owner `extend-rounds: <n>` remain.
 
-## What changed since round 1 (D-042)
+## What changed since round 2 (D-043)
 
-You described the non-real clips as synthetic and reed-like. Measurements on the round-1 pairs showed the candidate's upper partials were almost perfectly steady (level modulation 0.05 dB for harmonics 2 and 3) where the real recordings wobble by about 0.6 dB. One mechanism was changed: the two string polarisations of every partial above the fundamental now beat at 1 Hz (they beat every several seconds before), with the fundamental unchanged. On the 12 pairs the candidate's harmonic 2 / 3 modulation is now 1.15 / 0.94 dB (reference 0.67 / 0.57; `reports/feature_comparison_a03.md`). **This removes a measured difference; whether it removes the reed-like impression is what this round tests.**
-Not changed, still different from the references: the candidate is brighter with a flatter spectrum (harmonic 3 about -12 dB vs -36 dB re the strongest harmonic), its harmonics decay at nearly the same rate while the reference's upper harmonics die much faster, and the notes sustain too strongly late (tail -3.8 dB vs -10.8 dB). The reference recordings' pickup selection is unknown. If you still pick the references, please say what gives them away now.
+You heard a different attack and more high-frequency energy. Both causes were measured:
+
+1. **The pairs were cut wrongly.** The real onset in the recordings is about 25 ms before the MIDI time, but the reference clips were cut at the MIDI time, so in 8 of 12 the pick attack was missing or already under way. Now each reference clip starts 5 ms before its detected onset (the repository's analyser; every clip checked, offset -5.0 ms in all 12) and the candidate note starts at 5 ms. This is a bundle defect, not an engine result: rounds 1 and 2 cannot be read as evidence about attack.
+2. **The recordings are darker than the engine's default setup.** The held-out recordings carry 11-20 dB less energy above 2 kHz than the calibration recordings at the same pitch, and far less than the default engine (default: -13.6 dB of the sustained energy above 2 kHz, recordings: -42.6 dB). I searched the engine's existing settings on 30 recordings that are not among the 12 pair notes and found that **three humbuckers in series with a 2000 pF cable** matches best (mean error 41.8 dB for the default-like setup, 18.9 dB for this one; `scripts/fit_p2_config.py`). The candidate side of every pair uses it. No engine code changed since round 2; the demos keep the default settings.
+
+## Measured before you listen (`reports/a05_round3_measurements.md`, medians over the 12 pairs)
+
+| Measure | Reference | Candidate |
+|---|---|---|
+| energy above 2 kHz, share of 0.2-0.7 s | -42.0 dB | -39.5 dB (round 2: -13.6 dB) |
+| harmonics 2, 3, 4 re strongest (0.1-0.3 s) | -20.5, -35.1, -56.1 dB | -19.1, -38.4, -48.2 dB |
+| level modulation of harmonics 2 / 3 | 0.64 / 0.52 dB | 0.89 / 0.52 dB |
+| 10-90% attack time | 5.4 ms | 9.1 ms |
+| envelope peak after clip start | 18.8 ms | 25.0 ms |
+| energy above 2 kHz, share of the first 50 ms | -30.4 dB | -39.1 dB (the real pick click is brighter) |
+| energy above 5 kHz, share of 0.2-0.7 s | -61.3 dB | -76.2 dB (the candidate is darker than the real note up there) |
+
+**Differences that remain:** the candidate's attack is slower and its early click is less bright than the real pick, and it is darker than the recordings above 5 kHz. If you still pick the references, please say what gives them away.
 
 ## 1. Download
 
 - Everything as one zip: https://github.com/qualitycoding/electric-guitar-builder-vst/archive/refs/heads/gate-evidence/G-LISTEN-2.zip
-- Single files: `https://raw.githubusercontent.com/qualitycoding/electric-guitar-builder-vst/gate-evidence/G-LISTEN-2/<path>` (round 2 is at the root of the branch)
-- Play the 12 pairs in order, `pair_N_A.wav` then `pair_N_B.wav`, once each, then the demos. The side holding the reference is in `pairs/KEY.b64` (base64): **do not decode it until you have answered.**
+- Single files: `https://raw.githubusercontent.com/qualitycoding/electric-guitar-builder-vst/gate-evidence/G-LISTEN-2/<path>` (round 3 is at the root of the branch)
+- Play the 12 pairs in order, `pair_N_A.wav` then `pair_N_B.wav`, once each, on your own headphones. The side holding the reference is in `pairs/KEY.b64` (base64): **do not decode it until you have answered.** The demos below are from round 2 (engine unchanged, default settings).
 
-## 2. Pairs (1.0 s, 44.1 kHz, 24-bit, -23 dBFS RMS, 10 ms end fade; every reference clip correlates 1.000 with its source)
+## 2. Pairs (1.0 s, 44.1 kHz, 24-bit, -23 dBFS RMS, 10 ms end fade; reference clips correlate 1.000 with their sources)
 
 - pair 1: https://raw.githubusercontent.com/qualitycoding/electric-guitar-builder-vst/gate-evidence/G-LISTEN-2/pairs/pair_1_A.wav , https://raw.githubusercontent.com/qualitycoding/electric-guitar-builder-vst/gate-evidence/G-LISTEN-2/pairs/pair_1_B.wav
 - pair 2: https://raw.githubusercontent.com/qualitycoding/electric-guitar-builder-vst/gate-evidence/G-LISTEN-2/pairs/pair_2_A.wav , https://raw.githubusercontent.com/qualitycoding/electric-guitar-builder-vst/gate-evidence/G-LISTEN-2/pairs/pair_2_B.wav
@@ -28,7 +44,7 @@ Not changed, still different from the references: the candidate is brighter with
 - pair 11: https://raw.githubusercontent.com/qualitycoding/electric-guitar-builder-vst/gate-evidence/G-LISTEN-2/pairs/pair_11_A.wav , https://raw.githubusercontent.com/qualitycoding/electric-guitar-builder-vst/gate-evidence/G-LISTEN-2/pairs/pair_11_B.wav
 - pair 12: https://raw.githubusercontent.com/qualitycoding/electric-guitar-builder-vst/gate-evidence/G-LISTEN-2/pairs/pair_12_A.wav , https://raw.githubusercontent.com/qualitycoding/electric-guitar-builder-vst/gate-evidence/G-LISTEN-2/pairs/pair_12_B.wav
 
-## 3. Demos (listening copies, one gain per family, relative levels kept; raw renders and metadata beside them)
+## 3. Demos (listening copies; raw renders and metadata beside them)
 
 - **demo_pickup_load**: pot 250k/500k/1M at cable 600 pF (1-3), 250k at 200 pF (4) and 1500 pF (5); gain 28.1 dB. [1](https://raw.githubusercontent.com/qualitycoding/electric-guitar-builder-vst/gate-evidence/G-LISTEN-2/demos/a03/listen/demo_pickup_load-1.wav) , [2](https://raw.githubusercontent.com/qualitycoding/electric-guitar-builder-vst/gate-evidence/G-LISTEN-2/demos/a03/listen/demo_pickup_load-2.wav) , [3](https://raw.githubusercontent.com/qualitycoding/electric-guitar-builder-vst/gate-evidence/G-LISTEN-2/demos/a03/listen/demo_pickup_load-3.wav) , [4](https://raw.githubusercontent.com/qualitycoding/electric-guitar-builder-vst/gate-evidence/G-LISTEN-2/demos/a03/listen/demo_pickup_load-4.wav) , [5](https://raw.githubusercontent.com/qualitycoding/electric-guitar-builder-vst/gate-evidence/G-LISTEN-2/demos/a03/listen/demo_pickup_load-5.wav)
 - **demo_body_type**: solid / chambered / hollow (1-3); gain 28.9 dB. [1](https://raw.githubusercontent.com/qualitycoding/electric-guitar-builder-vst/gate-evidence/G-LISTEN-2/demos/a03/listen/demo_body_type-1.wav) , [2](https://raw.githubusercontent.com/qualitycoding/electric-guitar-builder-vst/gate-evidence/G-LISTEN-2/demos/a03/listen/demo_body_type-2.wav) , [3](https://raw.githubusercontent.com/qualitycoding/electric-guitar-builder-vst/gate-evidence/G-LISTEN-2/demos/a03/listen/demo_body_type-3.wav)
@@ -37,29 +53,26 @@ Not changed, still different from the references: the candidate is brighter with
 - **demo_palm_mute**: palm mute 0 / 0.25 / 0.5 / 0.75 / 1.0 (1-5); gain 28.8 dB. [1](https://raw.githubusercontent.com/qualitycoding/electric-guitar-builder-vst/gate-evidence/G-LISTEN-2/demos/a03/listen/demo_palm_mute-1.wav) , [2](https://raw.githubusercontent.com/qualitycoding/electric-guitar-builder-vst/gate-evidence/G-LISTEN-2/demos/a03/listen/demo_palm_mute-2.wav) , [3](https://raw.githubusercontent.com/qualitycoding/electric-guitar-builder-vst/gate-evidence/G-LISTEN-2/demos/a03/listen/demo_palm_mute-3.wav) , [4](https://raw.githubusercontent.com/qualitycoding/electric-guitar-builder-vst/gate-evidence/G-LISTEN-2/demos/a03/listen/demo_palm_mute-4.wav) , [5](https://raw.githubusercontent.com/qualitycoding/electric-guitar-builder-vst/gate-evidence/G-LISTEN-2/demos/a03/listen/demo_palm_mute-5.wav)
 - **demo_pick_angle**: pick angle 0 / 20 / 40 / 60 degrees (1-4); gain 30.9 dB. [1](https://raw.githubusercontent.com/qualitycoding/electric-guitar-builder-vst/gate-evidence/G-LISTEN-2/demos/a03/listen/demo_pick_angle-1.wav) , [2](https://raw.githubusercontent.com/qualitycoding/electric-guitar-builder-vst/gate-evidence/G-LISTEN-2/demos/a03/listen/demo_pick_angle-2.wav) , [3](https://raw.githubusercontent.com/qualitycoding/electric-guitar-builder-vst/gate-evidence/G-LISTEN-2/demos/a03/listen/demo_pick_angle-3.wav) , [4](https://raw.githubusercontent.com/qualitycoding/electric-guitar-builder-vst/gate-evidence/G-LISTEN-2/demos/a03/listen/demo_pick_angle-4.wav)
 
-Please listen again to the pick-angle demos, which you called reedy in round 1.
-
 ## 4. Metrics
 
-- 50/50 frozen tests pass (release, reference cache present; ASan and UBSan 48 tests each, 0 findings): `reports/a04_s109_suite.txt`; new T-053 checks the partial modulation (red before D-042, green after).
-- Demo checks: 24 files, settings differ in every pair (`reports/a03_demo_checks.txt`). Known weak controls (D-041): set-neck vs bolt-on -66 dB, chambered vs hollow -39 dB.
+- 50/50 frozen tests pass, release with the reference cache present; ASan and UBSan 48 tests each, 0 findings (`reports/a05_s110_suite.txt`). T-027 now also checks that every reference clip starts within 3 ms of the analyser's onset minus 5 ms and correlates >= 0.99 with an independently decoded source.
 
 ## 5. Questions (key not disclosed)
 
 1. For each pair 1-12, which clip is the reference, A or B?
-2. Do any demos sound unrealistic, synthetic, discontinuous, excessively noisy or otherwise unacceptable: which, and at what time? Do the clips you identify as not real still sound reed-like?
+2. Do any demos sound unrealistic, synthetic, discontinuous, excessively noisy or otherwise unacceptable: which, and at what time? What gives away the clips you pick as not real, if anything?
 3. Do the pickup-load, body-type, neck-joint and pluck-position demos change the sound plausibly?
-4. Should the project proceed, iterate, rescope or stop?
+4. Should the project proceed, rescope or stop?
 
 ## 6. Responses
 
-`proceed` (only with <= 8/12 correct and no unresolved realism finding); `proceed-abx`; `iterate: <notes>` (round 3 is the last round unless `extend-rounds: <n>`); `extend-rounds: <n>`; `proceed-with-rescope: <text>`; `stop`.
+`proceed` (only with <= 8/12 correct and no unresolved realism finding); `proceed-abx`; `proceed-with-rescope: <text>`; `stop`; `extend-rounds: <n>`.
 
 Reference attribution: Guitar-TECHS (Pedroza, Abreu, Corey, Roman), Zenodo record 14963133, CC BY 4.0; clips windowed, resampled to 44.1 kHz, loudness-matched and faded; no endorsement implied.
 
 ## 7. Evidence record
 
-Branch `gate-evidence/G-LISTEN-2`, marker commit `b652ac02dfd3b3839246e65139409bc7ba71da83` ([gate-evidence G-LISTEN-2] round 2); zip verified with `sha256sum -c SHA256SUMS` (0 failures). Hashes of the pairs and listening copies:
+Branch `gate-evidence/G-LISTEN-2`, marker commit `6d92402284b90a1aa148b14a12c55c2412c41093` ([gate-evidence G-LISTEN-2] round 3); zip verified with `sha256sum -c SHA256SUMS` (0 failures). Hashes of the pairs and listening copies:
 
 ```
 0211d25c6622812fbfa775ad902203728ab11989846226c00986a9c2c210907d  demos/a03/listen/demo_body_type-1.wav
@@ -87,28 +100,28 @@ f6c5f4935199f657d6fecbd434d636a95eb21a5de8f62126807c2f4f00d78d7f  demos/a03/list
 3696b07e6d74006c740b74976398b8616855c10fcdfea55f656efcddcf5c6626  demos/a03/listen/demo_pluck_position-3.wav
 ae08df728c43e3cb652b073884a313f6196270f9b17085af1cb89f7393085071  demos/a03/listen/demo_pluck_position-4.wav
 ef161ea997b5cb5555094ef8f21cb31e4895f189153fe2fef24eb3029bcf51dc  demos/a03/listen/GAINS.json
-e6586c3213a7e9be9d791026d5b7f89655741960ff2b881b46af9f1e00e5d6aa  pairs/pair_10_A.wav
-b4d7089fa26542e59e0af7ce7938a4de7fe34e9cd927789690b514800cfe14e8  pairs/pair_10_B.wav
-71bff6c1517a9232012a88ee4a93e11703619d66e7fe89acfcd37d9dd2601971  pairs/pair_11_A.wav
-764059e572f15effb95530c305f83c6ed36c88d05fa0ae953dd5181abe5856c8  pairs/pair_11_B.wav
-a77d27725bca4968a0117b3c58df98bbf0eb5d4879a352bcbf6add6cc92ac4b1  pairs/pair_12_A.wav
-d555c72df4da44c3681aeaef5ebda2d6768279c85de174e61f50f5fd16e31ea2  pairs/pair_12_B.wav
-100b87110111325a62da2cbc9121ef0f0b425a5db521b37328433f8bfea7b7c5  pairs/pair_1_A.wav
-d3e1af55827862fb3c51ea03c01674281a1fbda7864dbf302fc984c324e1f722  pairs/pair_1_B.wav
-0be5478b27ab9e22c235ee6a286dd72d44cd22f49849f7394fd928aaca4f43e3  pairs/pair_2_A.wav
-40a8f7ad5dab58391bc3ca0851f10f1b847d004bf4359cd8e6b5be1a64309606  pairs/pair_2_B.wav
-22f023e9240d57c6d962714b778c2f1fef05cb80649f4d17b2d0489e6e75701b  pairs/pair_3_A.wav
-781d2485bb1682f4e64626091e09f95c12d554fa86b938ea4e2b79912e07f77c  pairs/pair_3_B.wav
-33f9377e5059f9cc82b1b551a3bc95dad67e6a16affc212593a32636ab0d4d4a  pairs/pair_4_A.wav
-67b538aecc80ffd4cece7193ad1aef2f00f12bb3ea9ec666b50bee8b5ec3810d  pairs/pair_4_B.wav
-c5a6d6d5f43bb40cb9a066a62abcfafc5770d859c40e7ffcef129536f57a5de2  pairs/pair_5_A.wav
-c196a46c02f520814e2558b8abf5dcc56d369aeb38941710d524ed9f115112e9  pairs/pair_5_B.wav
-32bfc03eccbf14f871ac32e8a7d8c02861506d1d44f7735ad777a8f4013507ff  pairs/pair_6_A.wav
-a43bb72f81fcf1caba4a7eae739ae09330d1b587b11bc6220724feee07d06c5f  pairs/pair_6_B.wav
-8e815c27aa4f3ff217091ce56e713d2eb85908962623f57e20e85cc7cf12b478  pairs/pair_7_A.wav
-6576abdd87e6fe7e1def0e7563706712b6c0463cbc72f65856dbdb721f247de7  pairs/pair_7_B.wav
-a4313f232539031d4c0edc45bc7412918f35b79316b9f47d11747b61b5c04cc1  pairs/pair_8_A.wav
-bcef09f2b9822fc0681f5c396110ef6b1ad056606ffafc08c7fa68fc629fdbf6  pairs/pair_8_B.wav
-e431579399e0708bc1c71e555454de923da7f1ef95314616425d2b28ecb52faf  pairs/pair_9_A.wav
-7ac2bb4969affeb373af315b1ee18599faf25693e7a90de5d6c1864551530c4a  pairs/pair_9_B.wav
+b94315966e75afd7ad347e7dd3699345764615717b3994c68ca265c7b3bbd05d  pairs/pair_10_A.wav
+4a81dcf5976809965eb8022e7bdb6fe254f8155f2bba6ef442595095e983a0c1  pairs/pair_10_B.wav
+f1d3fd3fe08bab11e504814120586505a0065fc8313bbe45678fdeb203ec56f7  pairs/pair_11_A.wav
+06c4ca96844cd338b8335b4a69eaaf96ed932a62218fad0832565cad49c3311b  pairs/pair_11_B.wav
+7589a54dbd2b5a5525bef32ac0bfefaca712bbc52d66bde90c2761c096e5997b  pairs/pair_12_A.wav
+4845d9df4d614e7d0dc66daa8077bde26908996ca2d461ef8992b1f8ff82f21d  pairs/pair_12_B.wav
+51d921b23a8539cdaea5338eaf48da191819f8cf60bb06a0cffa809c7f4247fc  pairs/pair_1_A.wav
+a352aeaf991d9f8d7a2ad0e22b9fd0a13720b74c03a7015f1e0fb6333d87ccf1  pairs/pair_1_B.wav
+cd3ac64c13dc7fe0da204af03f5b8b482fcf11dbcff43f779dda8a20d1304e44  pairs/pair_2_A.wav
+78e02d72c7188dbe98c1a0133c107a5b6b7e72adb0c3b00ff1272c43d9665b3e  pairs/pair_2_B.wav
+027e22353271dba6387d530ef1f0a7ba3d1033c2a08daf4a6cf530005c0cc11f  pairs/pair_3_A.wav
+5acca89eb631c15fa0751640714bf315a95c98ff49019fddd211b656811d7f49  pairs/pair_3_B.wav
+3a666b9d874fce45c0b2c0768e83ea21ee7fdebc0d8e9762c7c0a6c6328cb29c  pairs/pair_4_A.wav
+a299a407eb19dcb0a9189438288e59cd169c53c8465400aa14a906bf81602a5d  pairs/pair_4_B.wav
+38a7b04f7aba4ba63f7cf680bf14a363b7511eee882217013f43fcf1c5c41921  pairs/pair_5_A.wav
+6b96cb107d50b4f22135b3ee3282e5aec60c1abc4611117e4e4fe1ad0314e19a  pairs/pair_5_B.wav
+d3d11f25f71cc7479a8b30251ffda730e707fdc5fd5e516cd27e1eadb7d186d4  pairs/pair_6_A.wav
+c71904724bcc985cbcf1c6b1e78dca331f1a8affd5a9c79deb40e0ed27d132fb  pairs/pair_6_B.wav
+5de07b3efaf69fef191a8f26e6c77af0ef778b15ec711c934d645bf31eedb5aa  pairs/pair_7_A.wav
+0dfebe2db277c2eb81c12706d71ad3841c55004b5cd21be3822dfe47e46fd891  pairs/pair_7_B.wav
+971cdea6a541aaf142ba6d92ad9e800621d2ae14c8ab801e97819209b6dd17ca  pairs/pair_8_A.wav
+c7daf7d5ed61b9abe98965061221d389661488c8efd365fee0acf2b34d4e3548  pairs/pair_8_B.wav
+366c154701474fcb4d18b4e11a817176878fe417d99f1451b52fd0664fe31971  pairs/pair_9_A.wav
+a186fcc47f460bf520c0c76ae3b31c8696c49e694a0d86679cc2d2ff1f00d5bb  pairs/pair_9_B.wav
 ```
