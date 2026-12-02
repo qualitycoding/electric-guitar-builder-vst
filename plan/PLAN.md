@@ -219,6 +219,18 @@ Branch: generation `gen-20261111T150746Z-guitar-physics-research`; implementatio
 - Gate: G-LISTEN-2 (round 2)
 - Relevant decisions/claims: D-042, D-034
 
+### S-110 Pair builder alignment and P2 tone configuration (D-043)
+- Tier: Sonnet
+- Profile: software; audio=true
+- Depends on: G-LISTEN-2 round 2 response (fix both, D-043)
+- Inputs: D-043; amended T-027; `scripts/fit_p2_config.py`; reference cache
+- Actions: 1. Merge the generation branch (T-027 amended, manifest re-hashed). 2. Run the full suite with the cache present and, for the sanitizers, ASan and UBSan (`scripts/run_sanitizer_suites.sh`). 3. Build the round-3 pairs (seed 20261114) and measure, on the written files, the reference-vs-candidate differences named in `reviews/G_LISTEN2_ROUND2_DIAGNOSIS.md` (attack, early/late energy above 2 kHz, harmonic profile, partial modulation) into `reports/a05_round3_measurements.md`, reporting every difference that remains. 4. Rebuild the demos and listening copies, push, wait for CI, issue the bundle and halt at G-LISTEN-2 round 3.
+- Outputs: `reports/a05_round3_measurements.md`; round-3 evidence on `gate-evidence/G-LISTEN-2`; `GATE-G-LISTEN-2.md` (round 3)
+- Evidence produced: T-027
+- Done when: all tests and CI pass; all 12 reference clips start within 3 ms of the analyser onset minus 5 ms and correlate >= 0.99 with their sources; the bundle verifies from its zip.
+- Gate: G-LISTEN-2 (round 3, the last round)
+- Relevant decisions/claims: D-043, D-040, D-031
+
 ### S-RETRO Retrospective
 - Tier: Opus (fresh context)
 - Profile: software; audio=true
