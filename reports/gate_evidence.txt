@@ -65,3 +65,7 @@ Zip: https://github.com/qualitycoding/electric-guitar-builder-vst/archive/refs/h
 G-LISTEN-2 round 3 (2026-11-20): seed 20261114, implementation commit 32bff87b623356e413acde4244275cb22de06bac
 Marker commit: [gate-evidence G-LISTEN-2] round 3 -> 6d92402284b90a1aa148b14a12c55c2412c41093 on gate-evidence/G-LISTEN-2
 Zip: https://github.com/qualitycoding/electric-guitar-builder-vst/archive/refs/heads/gate-evidence/G-LISTEN-2.zip
+
+G-LISTEN-2 round 4 (2026-11-20): seed 20261115, implementation commit bfe002c26ef2e5c916042c9ea8907c03bbdb80e1
+Marker commit: [gate-evidence G-LISTEN-2] round 4 -> daaf16c3d4f7d163f00204010996c2185f92a270 on gate-evidence/G-LISTEN-2
+Zip: https://github.com/qualitycoding/electric-guitar-builder-vst/archive/refs/heads/gate-evidence/G-LISTEN-2.zip
