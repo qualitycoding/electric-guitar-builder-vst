@@ -1,0 +1,4 @@
+Amendment 05 (D-043) red verification, 2026-11-20. T-027 with the reference clip cut at the raw MIDI time (old behaviour), reference cache present:
+FAIL: every reference side correlates >= 0.99 with its source and starts within 3 ms of the analyser's onset + 5 ms (worst 0.000000)
+With the rule (clip 5 ms before the detected onset, candidates in the P2 tone configuration):
+  ok: every reference side correlates >= 0.99 with its source and starts within 3 ms of the analyser's onset + 5 ms (worst 1.000000)

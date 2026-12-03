@@ -109,7 +109,7 @@ else()
   endif()
 endif()
 
-add_library(egb_core STATIC src/engine.cpp src/plugin_processor.cpp)
+add_library(egb_core STATIC src/engine.cpp src/plugin_processor.cpp src/physics.cpp)
 target_include_directories(egb_core PUBLIC include)
 target_link_libraries(egb_core PUBLIC egb_juce)
 
@@ -127,3 +127,8 @@ target_compile_definitions(egb_contract PRIVATE
   EGB_COMMIT="${EGB_COMMIT}"
   EGB_LOCK_SHA256="${EGB_LOCK_SHA256}")
 target_link_libraries(egb_contract PRIVATE egb_core)
+
+# Amendment 03 demo renderer (S-LISTEN-2)
+add_executable(egb_demo src/demo_main.cpp)
+target_compile_definitions(egb_demo PRIVATE EGB_COMMIT="${EGB_COMMIT}" EGB_LOCK_SHA256="${EGB_LOCK_SHA256}")
+target_link_libraries(egb_demo PRIVATE egb_core)

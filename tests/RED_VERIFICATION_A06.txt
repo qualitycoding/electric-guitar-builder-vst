@@ -1,0 +1,8 @@
+Amendment 06 (D-044) red verification, 2026-11-20. T-054 on the engine before the mechanism (ramp factor 1.2):
+  ok: render ok for MIDI 45
+  ok: render ok for MIDI 52
+  ok: render ok for MIDI 59
+  10-90% rise ms: 9.52381 9.59184 12.1542
+With the mechanism (ramp factor 0.6):
+  10-90% rise ms: 4.37642 5.87302 8.20862
+  ok: median 10-90% rise between 4.0 and 8.5 ms

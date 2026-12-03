@@ -1,0 +1,32 @@
+{
+ "demo_body_type": {
+  "gain_linear": 27.995124765999286,
+  "gain_db": 28.941648147149984,
+  "family_peak_after_gain": 0.40061363782406884
+ },
+ "demo_neck_joint": {
+  "gain_linear": 27.971814985299222,
+  "gain_db": 28.934412940249096,
+  "family_peak_after_gain": 0.4002834065294593
+ },
+ "demo_palm_mute": {
+  "gain_linear": 27.995393026766326,
+  "gain_db": 28.94173137850803,
+  "family_peak_after_gain": 0.40758911916637397
+ },
+ "demo_pick_angle": {
+  "gain_linear": 35.234731266059725,
+  "gain_db": 30.93941926997215,
+  "family_peak_after_gain": 0.5112614023333537
+ },
+ "demo_pickup_load": {
+  "gain_linear": 25.56252248732972,
+  "gain_db": 28.152074148001574,
+  "family_peak_after_gain": 0.3966657581538808
+ },
+ "demo_pluck_position": {
+  "gain_linear": 9.192594913434363,
+  "gain_db": 19.26876245298934,
+  "family_peak_after_gain": 0.5208902022823686
+ }
+}

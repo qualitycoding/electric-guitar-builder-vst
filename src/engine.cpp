@@ -1,7 +1,10 @@
 // Deterministic dual-polarisation inharmonic modal string engine (D-001/D-004/D-006/D-013).
 #include "egb/Engine.h"
 #include "egb/Mapping.h"
+#include "egb/Physics.h"
 #include <cmath>
+#include <complex>
+#include <limits>
 #include <cstdlib>
 #include <cstring>
 #include <memory>
@@ -61,14 +64,68 @@ struct Biquad {
 constexpr int kMaxModes = 120;
 constexpr int kMinModes = 12;
 
+// Amendment 04 (D-042): mode-number dependent string behaviour added after G-LISTEN-2 round 1.
+// Polarisation split of mode n (Hz): 0.10 Hz at n = 1 (frozen pitch gates, v1 D-14), growing as n^4
+// up to a ceiling of 1.0 Hz so that upper partials beat inside a one-second note.
+inline double polarisationSplitHz(int n) {
+  const double x = std::max(1, n);
+  return std::min(1.0, 0.10 * x * x * x * x);
+}
+
+// Amendment 07 (D-045): pick-contact precursor. Real plucks (P1 and P2 direct-input, onset-aligned) show a low,
+// noise-like lead-in of about -30 dB re the steady level for roughly 7 ms before the string releases and the
+// level jumps to full; the engine started at full level at once. The modal body now starts kPrecursorMs after
+// the note-on and the lead-in is band-passed noise (the click's filters) at kPrecursorDb re the voice's
+// estimated steady modal RMS, so it scales with pitch, velocity and pick depth.
+constexpr double kPrecursorMs = 7.0;
+constexpr double kPrecursorDb = -30.0;
+
 struct Mode {
   double freq, decayDbPerS, amp; // amp includes excitation * sensing * aperture * width gain
+  double structuralDbPerS;       // D-022 term already included in decayDbPerS (both polarisations)
 };
+
+// Amendment 03 (D-021..D-028): the single per-mode builder. The voice and
+// debugModeTable both call it, so the inspection table cannot diverge from the
+// audio path. Allocation-free: the callback receives one mode at a time.
+struct ModeRow {
+  int mode;
+  double freq, structuralDbPerS, decayDbPerSV;
+  std::array<double, 3> relAmpV, relAmpH; // before excitation level, enable, phase, combination, electrics
+};
+
+template <class F>
+void forEachMode(const ParameterSnapshot& P, int fret, double f0, const Mapping& map,
+                 double gaugeM, double bodyLossCoef, int modes, double fs, F&& fn) {
+  const double scaleM = P.scaleLengthMm / 1000.0;
+  const double speakingM = fretLength(scaleM, fret);
+  const double mu = kDensity * M_PI * gaugeM * gaugeM / 4.0;
+  const double W = phys::waveImpedance(map.tensionN, mu);
+  const double xBearing = scaleM - speakingM;
+  const double f1 = f0 * std::sqrt(1.0 + map.inharmonicity);
+  for (int m = 1; m <= modes; ++m) {
+    ModeRow r{};
+    r.mode = m;
+    r.freq = m * f0 * std::sqrt(1.0 + map.inharmonicity * m * m);
+    if (r.freq >= 0.45 * fs) break; // discard highest-frequency-first
+    const double pl = phys::pluckAmplitude(m, P.pluckPosition) * phys::velocityGain(r.freq, f1);
+    for (int p = 0; p < 3; ++p) {
+      r.relAmpV[p] = pl * phys::pickupSpatial(m, P.pickupFromBridgeMm[p] / 1000.0, speakingM, P.pickupType[p]);
+      r.relAmpH[p] = r.relAmpV[p] * phys::horizontalCoupling(r.freq, P.pickupType[p]);
+    }
+    r.structuralDbPerS = phys::structuralDecayDbPerS(r.freq, f1, W, P.neckMaterial, P.neckJoint,
+                                                     P.fingerboardMaterial, P.bodyType, xBearing, scaleM);
+    r.decayDbPerSV = modeDecayDbPerS(m, bodyLossCoef, map.terminationLoss, map.extraDampingDbPerS)
+                     + r.structuralDbPerS;
+    fn(r);
+  }
+}
 
 struct Voice {
   bool active{false}, releasing{false};
   int stringIndex{0}, midiNote{0}, fret{0}, noteCounter{0};
   double startTime{0}, releaseTime{0};
+  double delayS{0};  // modal body starts this long after the note-on (D-045)
   double f0{0};
   Mapping map;
   std::vector<Mode> modes;
@@ -106,6 +163,7 @@ struct Voice {
   double vBodyGain{1.0};
   double vMasterLin{1.0};
   Biquad vPickupFilter[3];
+  double vCoilL[3]{0, 0, 0}, vCoilR[3]{0, 0, 0}, vCoilC[3]{1e-10, 1e-10, 1e-10}; // cached at note-on (D-005)
   double vMuteCutoff{18000};
   double vMuteCurrent{18000};
   double vPalmMute{0};
@@ -174,11 +232,45 @@ struct Engine::Impl {
   // rebuilt on setParameters/prepare only, never per sample)
   struct Tables {
     double scaleM, gaugeM[6], openMidi[6], bodyLoss, bodyRes, neckLoss;
-    Biquad pickupFilter[3];
+    double coilL[3], coilR[3], coilC[3]; // per-path coil (series: summed coils), D-025
     double pickupGain[3];
     double masterLin;
     double pathGain{6.0}; // fixed output-path trim so default (-6 dB master) renders clear T-009's >0.05 post-safety peak floor
   } tables;
+
+  // D-025 load (pot kOhm, cable pF, amplifier MOhm): target from the snapshot,
+  // current value ramps linearly over 20 ms; coefficients are recomputed once
+  // per block while ramping (bounded exception to D-005, allocation-free).
+  struct Load { double potKohm, cablePf, ampMohm; };
+  Load loadCur{250.0, 600.0, 1.0}, loadTgt{250.0, 600.0, 1.0};
+  int loadRampLeft{0};
+
+  static phys::AnalogRlc analogFrom(double L, double R, double C, const Load& ld) {
+    const double rl = phys::loadResistanceOhm(ld.potKohm, ld.ampMohm);
+    const double ct = C + ld.cablePf * 1e-12 + phys::kAmpInputCapacitanceF;
+    phys::AnalogRlc a{};
+    a.a2 = L * ct; a.a1 = R * ct + L / rl; a.a0 = 1.0 + R / rl;
+    a.fresHz = 1.0 / (2.0 * M_PI * std::sqrt(a.a2));
+    a.q = std::sqrt(a.a2 * a.a0) / a.a1;
+    a.rloadOhm = rl; a.ctotalF = ct;
+    return a;
+  }
+  static void setCoeffs(Biquad& f, const phys::Biquad& b) { f.b0 = b.b0; f.b1 = b.b1; f.b2 = b.b2; f.a1 = b.a1; f.a2 = b.a2; }
+  void applyElectrics(Voice& v) const {
+    for (int p = 0; p < 3; ++p)
+      setCoeffs(v.vPickupFilter[p], phys::rlcDigital(analogFrom(v.vCoilL[p], v.vCoilR[p], v.vCoilC[p], loadCur), sampleRate));
+  }
+  // Advance the load ramp by `n` samples; refresh active voices' filter coefficients.
+  void stepLoad(int n) {
+    if (loadRampLeft <= 0) return;
+    const double frac = std::min(1.0, (double)n / (double)loadRampLeft);
+    loadCur.potKohm += (loadTgt.potKohm - loadCur.potKohm) * frac;
+    loadCur.cablePf += (loadTgt.cablePf - loadCur.cablePf) * frac;
+    loadCur.ampMohm += (loadTgt.ampMohm - loadCur.ampMohm) * frac;
+    loadRampLeft -= n;
+    if (loadRampLeft <= 0) { loadRampLeft = 0; loadCur = loadTgt; }
+    for (auto& v : voices) if (v.active) applyElectrics(v);
+  }
 
   void rebuildTables() {
     tables.scaleM = params.scaleLengthMm / 1000.0;
@@ -192,15 +284,32 @@ struct Engine::Impl {
     int enabled = 0;
     for (int p = 0; p < 3; ++p) if (params.pickupEnabled[p]) ++enabled;
     const double n = std::max(1, enabled);
+    int enabledIdx[3], ne = 0;
+    for (int p = 0; p < 3; ++p) if (params.pickupEnabled[p]) enabledIdx[ne++] = p;
     for (int p = 0; p < 3; ++p) {
-      double res, q, ap;
-      pickupSpec(params.pickupType[p], res, q, ap);
-      if (params.pickupCombination == 1) { res /= std::sqrt(n); q *= std::sqrt(n); }
-      tables.pickupFilter[p].setPeak(sampleRate, res, q, 6.0); // bounded resonance stage
+      if (params.pickupCombination == 1) { // series: one summed coil: sum L, sum R, C = 1/sum(1/C)
+        double L = 0, R = 0, invC = 0;
+        for (int k = 0; k < ne; ++k) {
+          const auto c = phys::coilParams(params.pickupType[enabledIdx[k]]);
+          L += c.inductanceH; R += c.resistanceOhm; invC += 1.0 / c.capacitanceF;
+        }
+        if (ne == 0) { const auto c = phys::coilParams(params.pickupType[p]); L = c.inductanceH; R = c.resistanceOhm; invC = 1.0 / c.capacitanceF; }
+        tables.coilL[p] = L; tables.coilR[p] = R; tables.coilC[p] = 1.0 / invC;
+      } else {
+        const auto c = phys::coilParams(params.pickupType[p]);
+        tables.coilL[p] = c.inductanceH; tables.coilR[p] = c.resistanceOhm; tables.coilC[p] = c.capacitanceF;
+      }
       double g = 0.0;
       if (params.pickupEnabled[p]) g = (params.pickupCombination == 0) ? 1.0 / n : 1.0;
       if (params.pickupPhaseInverted[p]) g = -g;
       tables.pickupGain[p] = g;
+    }
+    {
+      const Load t{phys::kPotChoicesKohm[params.pickupPotIndex], params.cableCapacitancePf, params.ampInputImpedanceMohm};
+      if (t.potKohm != loadTgt.potKohm || t.cablePf != loadTgt.cablePf || t.ampMohm != loadTgt.ampMohm) {
+        loadTgt = t;
+        loadRampLeft = std::max(1, (int)std::lround(0.020 * sampleRate));
+      }
     }
     tables.masterLin = std::pow(10.0, params.masterGainDb / 20.0);
     // Bounded body/neck resonance stage (post-mix, pre-master), rank-2
@@ -254,61 +363,38 @@ struct Engine::Impl {
     // must not change for the life of this voice (D-005/T-013).
     for (int p = 0; p < 3; ++p) {
       v.vPickupGain[p] = tables.pickupGain[p];
-      v.vPickupFilter[p] = tables.pickupFilter[p];
+      v.vCoilL[p] = tables.coilL[p]; v.vCoilR[p] = tables.coilR[p]; v.vCoilC[p] = tables.coilC[p];
+      v.vPickupFilter[p].reset();
     }
+    applyElectrics(v);
     v.vBodyGain = tables.bodyRes * (0.5 + 0.5 * tables.neckLoss);
     v.vMasterLin = tables.masterLin;
     // modes: at most 120, at least 12 where physically available, below 0.45 fs.
     int modes = std::min(kMaxModes, (int)std::floor(0.45 * sampleRate / v.f0));
     modes = std::max(modes, std::min(kMinModes, (int)std::floor(0.5 * sampleRate / v.f0)));
     v.modes.clear();
-    const double pickP = 0.18, pickP2 = 0.25, pickupP = 0.055;
-    double res, q, aperture;
     // Sensing uses per-pickup combs against the fretted speaking length;
     // each pickup keeps its own modal amplitude vector for its own
     // electrical filter path (rank-2 repair).
     for (int p = 0; p < 3; ++p) v.pAmp[p].assign((size_t)modes * 2, 0.0);
     // Rank-1 repair (plan addendum stage B): genuine dual polarisation per
-    // mode. f[m,v]=f[m]; f[m,h]=f[m]+delta_f[m] with bounded slowly
-    // mode-dependent splitting (~0.25 Hz fundamental polarisation splitting,
-    // Trautmann & Rabenstein 2004); unequal damping; pick-angle-dependent
-    // energy distribution; separate pickup projections per polarisation.
-    // The two polarisations are NEVER merged into one equivalent sinusoid:
-    // merging is only valid when frequency, envelope and pickup coefficients
-    // are genuinely identical, which they are not.
-    const double beta = std::clamp(0.10 + 0.35 * std::abs(std::sin(params.pickAngleDeg * M_PI / 180.0)), 0.0, 0.6);
-    for (int m = 1; m <= modes; ++m) {
-      const double fm = m * v.f0 * std::sqrt(1.0 + v.map.inharmonicity * m * m);
-      if (fm >= 0.45 * sampleRate) break; // discard highest-frequency-first
-      const double exc = std::sin(m * M_PI * pickP) / std::pow((double)m, 0.45);
-      const double exc2 = std::sin(m * M_PI * pickP2) / std::pow((double)m, 0.45);
-      const double base = 0.5 * (exc + exc2);
+    // mode; the two polarisations are never merged (see below). Amendment 03:
+    // excitation, velocity transduction, spatial sampling and structural loss
+    // come from forEachMode (D-021..D-028).
+    forEachMode(params, v.fret, v.f0, v.map, tables.gaugeM[stringIdx], tables.bodyLoss, modes,
+                sampleRate, [&](const ModeRow& r) {
+      const size_t m = (size_t)(r.mode - 1);
+      double sensTotal = 0.0;
       for (int p = 0; p < 3; ++p) {
         if (std::abs(v.vPickupGain[p]) < 1e-12) continue;
-        const double pos = std::clamp(params.pickupFromBridgeMm[p] / 1000.0 / speakingM, 0.0, 0.5);
-        double s = std::sin(m * M_PI * pos);
-        // aperture: bounded high-frequency sensing loss
-        pickupSpec(params.pickupType[p], res, q, aperture);
-        s *= 1.0 / (1.0 + std::pow(fm * aperture / 400.0, 2.0));
-        // Separate projection per polarisation: the horizontal polarisation
-        // is sensed through a stronger aperture loss (higher-frequency
-        // motion couples less efficiently into the pickup coil).
-        const double sH = s * 1.0 / (1.0 + std::pow(fm * aperture / 200.0, 2.0));
-        v.pAmp[p][(size_t)(m - 1) * 2 + 0] = base * s * v.vPickupGain[p];
-        v.pAmp[p][(size_t)(m - 1) * 2 + 1] = base * sH * v.vPickupGain[p];
+        v.pAmp[p][m * 2 + 0] = r.relAmpV[p] * v.vPickupGain[p];
+        v.pAmp[p][m * 2 + 1] = r.relAmpH[p] * v.vPickupGain[p];
+        sensTotal += std::abs(v.pAmp[p][m * 2 + 0]) + std::abs(v.pAmp[p][m * 2 + 1]);
       }
-      const double decay = modeDecayDbPerS(m, tables.bodyLoss, v.map.terminationLoss,
-                                           v.map.extraDampingDbPerS);
-      const double widthGain = fretWidthGain(fm, params.fretCrownWidthMm);
-      const double sensTotal = std::abs(v.pAmp[0][(size_t)(m - 1) * 2])
-                             + std::abs(v.pAmp[0][(size_t)(m - 1) * 2 + 1])
-                             + std::abs(v.pAmp[1][(size_t)(m - 1) * 2])
-                             + std::abs(v.pAmp[1][(size_t)(m - 1) * 2 + 1])
-                             + std::abs(v.pAmp[2][(size_t)(m - 1) * 2])
-                             + std::abs(v.pAmp[2][(size_t)(m - 1) * 2 + 1]);
-      Mode md{fm, decay, sensTotal * widthGain};
-      v.modes.push_back(md);
-    }
+      const double widthGain = fretWidthGain(r.freq, params.fretCrownWidthMm);
+      v.modes.push_back(Mode{r.freq, r.decayDbPerSV, sensTotal * widthGain, r.structuralDbPerS});
+    });
+    const double beta = std::clamp(0.10 + 0.35 * std::abs(std::sin(params.pickAngleDeg * M_PI / 180.0)), 0.0, 0.6);
     if (v.phase.size() < v.modes.size()) {
       v.phase.resize(v.modes.size());
       v.polPhase.resize(v.modes.size());
@@ -346,9 +432,10 @@ struct Engine::Impl {
       // Trautmann & Rabenstein 2004; 0.25 Hz failed the frozen T-003/T-007
       // pitch gates (the unresolved doublet pulls the windowed pitch
       // estimator), so the splitting is halved — recorded in D-14.
-      const double split = 0.10 * std::sqrt((double)m + 1.0);
+      const double split = polarisationSplitHz((int)m + 1);
       const double decayV = v.modes[m].decayDbPerS;
-      const double decayH = decayV * 1.2 + 0.4; // unequal polarisation damping
+      const double decayH = (decayV - v.modes[m].structuralDbPerS) * 1.2 + 0.4
+                            + v.modes[m].structuralDbPerS; // unequal polarisation damping; D-022 term added to both
       v.mEnv[m * 2 + 0] = aV;
       v.mPh[m * 2 + 0] = v.phase[m];
       v.mEnv[m * 2 + 1] = aH;
@@ -372,7 +459,9 @@ struct Engine::Impl {
     // a shaped pick click: band-passed (1.5k-10kHz), 12 ms, 2.5 ms exp decay,
     // speaking IMMEDIATELY at full level and decoupled from the body ramp,
     // which still governs the modal envelope (T-026 attack range preserved).
-    const int noiseLen = (int)(0.03 * sampleRate);
+    const int delayN = (int)std::lround(kPrecursorMs / 1000.0 * sampleRate);
+    v.delayS = (double)delayN / sampleRate;
+    const int noiseLen = (int)(0.03 * sampleRate) + delayN;
     if ((int)v.noiseBuf.size() < noiseLen) v.noiseBuf.resize(noiseLen);
     const double clickLen = std::min<int>(noiseLen, (int)(0.012 * sampleRate));
     // Calibrated so the 10-90% measured attack (T-026, frozen reference range
@@ -400,11 +489,45 @@ struct Engine::Impl {
       const double hpn = hpA * (hpY + w - hpX); // one-pole HP @1.5 kHz
       hpY = hpn; hpX = w;
       lpY = lpA * lpY + (1.0 - lpA) * hpn; // one-pole LP @10 kHz
-      const double env = i < clickLen ? std::exp(-i / sampleRate / 0.0025) : 0.0;
-      v.noiseBuf[i] = (float)(lpY * env * noiseLin);
+      const double env = i < delayN ? 0.0 : ((i - delayN) < clickLen ? std::exp(-(i - delayN) / sampleRate / 0.0025) : 0.0);
+      v.noiseBuf[i] = (float)(i < delayN ? lpY : lpY * env * noiseLin); // i < delayN: raw precursor, scaled below
+    }
+    {
+      // Precursor: the same filtered noise, scaled to kPrecursorDb re the estimated steady modal RMS
+      // (incoherent sum of the sinusoids: sqrt(sum a^2 / 2), times the ramp-free body gain).
+      // Steady modal level at the voice output, as the render pass builds it: every oscillator (mode, polarisation)
+      // has amplitude mEnv (= amp * sqrt(1 - beta) or amp * sqrt(beta)) and reaches the output through the three
+      // pickup paths with gain pAmp[p] and the path's RLC biquad H_p at the mode frequency; the paths add
+      // coherently, the independent oscillators add in power. The precursor bypasses the pickup filters, so the
+      // estimate includes them (without it the default and the dark configurations differ by about 12 dB).
+      double sumA2 = 0.0;
+      for (size_t m = 0; m < v.modes.size(); ++m) {
+        const double w = 2.0 * M_PI * v.modes[m].freq / sampleRate;
+        const std::complex<double> z1 = std::polar(1.0, -w), z2 = std::polar(1.0, -2.0 * w);
+        for (int pol = 0; pol < 2; ++pol) {
+          std::complex<double> acc(0.0, 0.0);
+          for (int p = 0; p < 3; ++p) {
+            const double g = v.pAmp[p][m * 2 + (size_t)pol];
+            if (g == 0.0) continue;
+            const Biquad& f = v.vPickupFilter[p];
+            acc += g * (f.b0 + f.b1 * z1 + f.b2 * z2) / (1.0 + f.a1 * z1 + f.a2 * z2);
+          }
+          const double env = v.modes[m].amp * std::sqrt(pol == 0 ? 1.0 - beta : beta);
+          sumA2 += std::norm(acc) * env * env;
+        }
+      }
+      const double steadyRms = v.map.amplitude * v.sumScale * std::sqrt(0.5 * sumA2);
+      double nr = 0.0;
+      for (int i = 0; i < delayN; ++i) nr += (double)v.noiseBuf[(size_t)i] * v.noiseBuf[(size_t)i];
+      nr = std::sqrt(nr / std::max(1, delayN));
+      const double g = nr > 0.0 ? std::pow(10.0, kPrecursorDb / 20.0) * steadyRms / nr : 0.0;
+      for (int i = 0; i < delayN; ++i) v.noiseBuf[(size_t)i] = (float)(v.noiseBuf[(size_t)i] * g);
     }
     v.noisePos = 0;
-    v.attackTau = std::max(v.map.attackMs / 1000.0 / 3.0 * 1.2, 1e-5); // 10-90% rise ~2.197 tau
+    // Amendment 06 (D-044): G-LISTEN-2 rounds 1-3 showed a slower attack than the recordings. On 40 P1 notes
+    // (velocity >= 100, onset-aligned) the recordings' median 10-90% rise is 6.3 ms; the ramp factor 1.2/3 gave
+    // 10.3 ms. Factor 0.6/3 gives 6.5 ms. The frozen mapping (attackMs) is unchanged.
+    v.attackTau = std::max(v.map.attackMs / 1000.0 / 3.0 * 0.6, 1e-5); // 10-90% rise ~2.197 tau
     v.amplitude = v.map.amplitude;
     v.releaseFade = 1.0;
     v.stealFade = 1.0;
@@ -418,7 +541,15 @@ struct Engine::Impl {
   }
 
   void noteOn(int midi, int velocity, double when, int channel) {
-    int s = (channel >= 1 && channel <= 6) ? channel - 1 : allocateString(midi);
+    // D-039 (supersedes the channel clause of D-013): a channel 1-6 request is
+    // honoured only when it yields a playable fret (0..24); otherwise the note
+    // is allocated first-fit like channel-independent MIDI, or rejected.
+    int s = -1;
+    if (channel >= 1 && channel <= 6) {
+      const int fret = midi - (int)std::lround(tables.openMidi[channel - 1]);
+      if (fret >= 0 && fret <= 24) s = channel - 1;
+    }
+    if (s < 0) s = allocateString(midi);
     if (s < 0) return; // reject note without allocating a voice (D-013)
     Voice& v = *stealVoice();
     buildVoice(v, s, midi, velocity, when);
@@ -668,7 +799,7 @@ struct Engine::Impl {
         double s = modal[i];
         s *= v.sumScale; // incoherent modal-sum normalisation (cached at build)
         // attack ramp (modal body only — round-3 onset decoupling)
-        s *= (1.0 - std::exp(-t / v.attackTau)) * v.amplitude;
+        s *= (t < v.delayS ? 0.0 : (1.0 - std::exp(-(t - v.delayS) / v.attackTau))) * v.amplitude;
         // Initial fast decay → sustain floor: a real plucked string sheds a
         // large share of its energy in the first few hundred milliseconds
         // (perceptually the "pluck" dies away) before settling into long
@@ -704,6 +835,7 @@ struct Engine::Impl {
   // render `n` samples at absolute time base `t0` into out
   void renderBlock(float* out, int n, double t0) {
     std::fill(out, out + n, 0.0f);
+    stepLoad(n);
     const double dt = 1.0 / sampleRate;
     // Voice-range threading was measured for T-017 headroom and rejected:
     // the build host cgroup grants 1.5 CPUs across two SMT-sibling vCPUs,
@@ -761,6 +893,7 @@ void Engine::prepare(double sampleRate, int maxBlockSize, int voices) {
   impl->noteCounter = 0;
   impl->cursorSeconds = 0;
   impl->rebuildTables();
+  impl->loadCur = impl->loadTgt; impl->loadRampLeft = 0;
   impl->prepared = true;
 }
 void Engine::setParameters(const ParameterSnapshot& p) {
@@ -778,6 +911,7 @@ void Engine::reset() {
 }
 void Engine::render(juce::AudioBuffer<float>& buf, const juce::MidiBuffer& midi) {
   if (!impl->prepared) throw std::logic_error("engine not prepared");
+  juce::ScopedNoDenormals noDenormals; // R-020
   const int n = buf.getNumSamples();
   auto* out = buf.getWritePointer(0);
   // Simple offline-style dispatch: process MIDI sample-accurately by blocks.
@@ -845,6 +979,14 @@ static const std::vector<ParameterDescriptor> kDescriptors = {
   {"pick_depth_mm", ParamType::Float, 0, 3, 1.2, ""},
   {"palm_mute", ParamType::Float, 0, 1, 0, ""},
   {"master_gain_db", ParamType::Float, -24, 0, -6, ""},
+  // Amendment 03 (D-029), descriptors 36-42.
+  {"pickup_pot_kohm", ParamType::Choice, 0, 2, 0, "250,500,1000"},
+  {"cable_capacitance_pf", ParamType::Float, 0, 2000, 600, ""},
+  {"amp_input_impedance_mohm", ParamType::Float, 0.05, 10, 1, ""},
+  {"neck_joint", ParamType::Choice, 0, 2, 0, "bolt_on,set_neck,neck_through"},
+  {"body_type", ParamType::Choice, 0, 2, 0, "solid,chambered,hollow"},
+  {"fingerboard_material", ParamType::Choice, 0, 2, 0, "maple,rosewood,ebony"},
+  {"pluck_position", ParamType::Float, 0.05, 0.5, 0.18, ""},
 };
 
 const std::vector<ParameterDescriptor>& ParameterSnapshot::descriptors() { return kDescriptors; }
@@ -889,6 +1031,13 @@ Result ParameterSnapshot::validate(const ParameterSnapshot& p) {
   r = range("pick_depth_mm", p.pickDepthMm, ParamType::Float); if (!r.ok) return r;
   r = range("palm_mute", p.palmMute, ParamType::Float); if (!r.ok) return r;
   r = range("master_gain_db", p.masterGainDb, ParamType::Float); if (!r.ok) return r;
+  r = range("pickup_pot_kohm", p.pickupPotIndex, ParamType::Int); if (!r.ok) return r;
+  r = range("cable_capacitance_pf", p.cableCapacitancePf, ParamType::Float); if (!r.ok) return r;
+  r = range("amp_input_impedance_mohm", p.ampInputImpedanceMohm, ParamType::Float); if (!r.ok) return r;
+  r = range("neck_joint", p.neckJoint, ParamType::Int); if (!r.ok) return r;
+  r = range("body_type", p.bodyType, ParamType::Int); if (!r.ok) return r;
+  r = range("fingerboard_material", p.fingerboardMaterial, ParamType::Int); if (!r.ok) return r;
+  r = range("pluck_position", p.pluckPosition, ParamType::Float); if (!r.ok) return r;
   return {true, ""};
 }
 
@@ -897,7 +1046,11 @@ bool ParameterSnapshot::operator==(const ParameterSnapshot& o) const {
       || fretCrownWidthMm != o.fretCrownWidthMm || neckMaterial != o.neckMaterial
       || bodyMaterial != o.bodyMaterial || stringMaterial != o.stringMaterial
       || pickupCombination != o.pickupCombination || pickAngleDeg != o.pickAngleDeg
-      || pickDepthMm != o.pickDepthMm || palmMute != o.palmMute || masterGainDb != o.masterGainDb)
+      || pickDepthMm != o.pickDepthMm || palmMute != o.palmMute || masterGainDb != o.masterGainDb
+      || pickupPotIndex != o.pickupPotIndex || cableCapacitancePf != o.cableCapacitancePf
+      || ampInputImpedanceMohm != o.ampInputImpedanceMohm || neckJoint != o.neckJoint
+      || bodyType != o.bodyType || fingerboardMaterial != o.fingerboardMaterial
+      || pluckPosition != o.pluckPosition)
     return false;
   for (int i = 0; i < 6; ++i)
     if (stringGaugeIn[i] != o.stringGaugeIn[i] || tuningOffsetSemitones[i] != o.tuningOffsetSemitones[i])
@@ -1029,6 +1182,55 @@ RenderResult renderEventFile(const EventFile& ef, const ParameterSnapshot& snap,
   rr.preSafetyPeak = e.lastPreSafetyPeak();
   rr.status = "ok";
   return rr;
+}
+
+
+// Amendment 03 inspection (T-046): same builder as the voice (forEachMode).
+std::vector<ModeDebug> debugModeTable(const ParameterSnapshot& p, int stringIndex, int fret,
+                                      double sampleRate) {
+  if (stringIndex < 0 || stringIndex > 5 || fret < 0 || fret > 24 || !(sampleRate > 0)
+      || !ParameterSnapshot::validate(p).ok)
+    return {};
+  static const double openStd[6] = {64, 59, 55, 50, 45, 40};
+  const double openMidi = std::clamp(openStd[stringIndex] + p.tuningOffsetSemitones[stringIndex], 28.0, 100.0);
+  const int midi = (int)std::lround(openMidi) + fret;
+  const double gaugeM = p.stringGaugeIn[stringIndex] * 0.0254;
+  const double f0 = midiToHz(midi);
+  const Mapping map = computeMapping(p.scaleLengthMm / 25.4, p.stringGaugeIn[stringIndex], midi,
+                                     p.fretCrownHeightMm, p.neckMaterial, p.pickAngleDeg,
+                                     p.pickDepthMm, p.palmMute, 100.0);
+  int modes = std::min(kMaxModes, (int)std::floor(0.45 * sampleRate / f0));
+  modes = std::max(modes, std::min(kMinModes, (int)std::floor(0.5 * sampleRate / f0)));
+  std::vector<ModeDebug> out;
+  forEachMode(p, fret, f0, map, gaugeM, bodyLoss(p.bodyMaterial), modes, sampleRate,
+              [&](const ModeRow& r) {
+    out.push_back(ModeDebug{r.mode, r.freq, r.structuralDbPerS, r.decayDbPerSV, r.relAmpV, r.relAmpH});
+  });
+  return out;
+}
+
+PickupElectricalDebug debugPickupElectrical(const ParameterSnapshot& p, int pickup, double sampleRate) {
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  if (pickup < 0 || pickup > 2 || !(sampleRate > 0) || !ParameterSnapshot::validate(p).ok)
+    return {nan, nan, nan, nan, nan, nan, nan};
+  double L, R, C;
+  if (p.pickupCombination == 1) {
+    double invC = 0; L = R = 0;
+    int ne = 0;
+    for (int k = 0; k < 3; ++k) if (p.pickupEnabled[k]) {
+      const auto c = phys::coilParams(p.pickupType[k]);
+      L += c.inductanceH; R += c.resistanceOhm; invC += 1.0 / c.capacitanceF; ++ne;
+    }
+    if (ne == 0) { const auto c = phys::coilParams(p.pickupType[pickup]); L = c.inductanceH; R = c.resistanceOhm; invC = 1.0 / c.capacitanceF; }
+    C = 1.0 / invC;
+  } else {
+    const auto c = phys::coilParams(p.pickupType[pickup]);
+    L = c.inductanceH; R = c.resistanceOhm; C = c.capacitanceF;
+  }
+  const Engine::Impl::Load ld{phys::kPotChoicesKohm[p.pickupPotIndex], p.cableCapacitancePf, p.ampInputImpedanceMohm};
+  const auto an = Engine::Impl::analogFrom(L, R, C, ld);
+  const auto b = phys::rlcDigital(an, sampleRate);
+  return {an.fresHz, an.q, b.b0, b.b1, b.b2, b.a1, b.a2};
 }
 
 } // namespace egb

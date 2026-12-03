@@ -51,3 +51,25 @@ gate-evidence/G-LISTEN` returns
 c160195557acec79f199341fd0ef7b4db5e9c424 and
 38498c2aca0b7b7fbfcfbd325e14a82867cd724d — both round-3 heads exist on the
 remote at the recorded hashes.
+
+G-LISTEN-2 round 1 (2026-11-20): seed 20261112, implementation commit 3f0d08244ce1dafda02796a98d5cdfd9d803c2b3
+Evidence branch: gate-evidence/G-LISTEN-2
+Marker commit: [gate-evidence G-LISTEN-2] round 1 -> 50e39293bf0c321b3de1196194d9910f71a15a54
+Zip: https://github.com/qualitycoding/electric-guitar-builder-vst/archive/refs/heads/gate-evidence/G-LISTEN-2.zip
+Raw: https://raw.githubusercontent.com/qualitycoding/electric-guitar-builder-vst/gate-evidence/G-LISTEN-2/GATE-G-LISTEN-2.md
+
+G-LISTEN-2 round 2 (2026-11-20): seed 20261113, implementation commit 08d8270380288c21e3921392f95a1a019fe9177c
+Marker commit: [gate-evidence G-LISTEN-2] round 2 -> b652ac02dfd3b3839246e65139409bc7ba71da83 on gate-evidence/G-LISTEN-2
+Zip: https://github.com/qualitycoding/electric-guitar-builder-vst/archive/refs/heads/gate-evidence/G-LISTEN-2.zip
+
+G-LISTEN-2 round 3 (2026-11-20): seed 20261114, implementation commit 32bff87b623356e413acde4244275cb22de06bac
+Marker commit: [gate-evidence G-LISTEN-2] round 3 -> 6d92402284b90a1aa148b14a12c55c2412c41093 on gate-evidence/G-LISTEN-2
+Zip: https://github.com/qualitycoding/electric-guitar-builder-vst/archive/refs/heads/gate-evidence/G-LISTEN-2.zip
+
+G-LISTEN-2 round 4 (2026-11-20): seed 20261115, implementation commit bfe002c26ef2e5c916042c9ea8907c03bbdb80e1
+Marker commit: [gate-evidence G-LISTEN-2] round 4 -> daaf16c3d4f7d163f00204010996c2185f92a270 on gate-evidence/G-LISTEN-2
+Zip: https://github.com/qualitycoding/electric-guitar-builder-vst/archive/refs/heads/gate-evidence/G-LISTEN-2.zip
+
+G-LISTEN-2 round 5 (2026-11-20): seed 20261116, implementation commit d739892784bdd0a607112a499c52c05221feb17a
+Marker commit: [gate-evidence G-LISTEN-2] round 5 -> 29288bb6dc53a65abdc62cd209812e2981c196d6 on gate-evidence/G-LISTEN-2
+Zip: https://github.com/qualitycoding/electric-guitar-builder-vst/archive/refs/heads/gate-evidence/G-LISTEN-2.zip

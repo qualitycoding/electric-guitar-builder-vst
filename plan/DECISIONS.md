@@ -110,3 +110,255 @@ Enabled parallel pickup output is the signed mean. Series output is the signed s
 ## D-014 — Windows CI environment waiver
 
 No versioned GitHub-hosted Windows 11 x64 runner label is available. Exercise Windows x64 builds and portable tests on `windows-2025`; this is the recorded CI waiver for the exact Windows 11 desktop OS, not a claim that CI performed a Windows 11 desktop-host trial. Windows 11-specific host issues remain an operational test responsibility of S-004 and are reported honestly rather than inferred from Linux/macOS results.
+
+---
+
+# Amendment 03 — guitar physics research (run `20261111T150746Z-guitar-physics-research`)
+
+IDs D-015..D-019 are skipped in this file so they cannot be confused with the implementer's `D-15`..`D-18` entries in `DEVIATIONS.md`. Where this section conflicts with D-001..D-014, this section wins; everything else in D-001..D-014 stays in force.
+
+## D-020 — Amendment record (2E.4)
+
+Trigger: the owner supplied a research document and asked for it to be incorporated (intake A-013..A-024). The amendment re-ran research (rounds a03-1..3), specification (T-040..T-051 frozen, T-001/T-011 retired), plan construction, cold read, pre-mortem and assumption audit for the changed scope only. Goal, profile (`software`, `audio`) and v1 success criteria SC1–SC7 are unchanged; SC8–SC10 are added in `plan/TRACEABILITY.md`.
+
+## D-021 — Pickup spatial sampling
+
+Interface: `egb::phys::pickupSpatial(m, xpM, speakingM, type)` (Physics.h). With `k = m·π/speakingM`, aperture `A = sinc(k·w/2)` (`sinc(0)=1`), widths `w` = 8 mm single coil, 16 mm P-90, 5 mm per humbucker pole:
+- single coil, P-90: `sin(k·xp)·A`;
+- humbucker: `[sin(k(xp − d/2)) + g·sin(k(xp + d/2))]/(1+g)·A`, `d = 18.5 mm`, `g = 10^(−2.5/20)`; the stronger coil is the bridge-side one.
+`xp` is `pickup_N_from_bridge_mm/1000`; `speakingM` is the fretted speaking length `fretLength(scale, fret)`. Basis: C-019, C-020, C-021; the research document's aperture and humbucker tables are rejected (C-013, C-014). Widths are a parameterisation inside Zollner's 'several millimetres' (A-008). This replaces the v1 aperture term `1/(1+(f·a/400)²)` in the vertical polarisation; the horizontal polarisation keeps the v1 relative coupling as `horizontalCoupling(fm, type) = 1/(1+(fm·a_v1/200)²)`, `a_v1` = 18/22/28 mm (Physics.h `kHorizontalCouplingM`), so T-036..T-038 keep their mechanism.
+
+## D-022 — Structural loss (neck)
+
+Per mode, extra decay `structuralDecayDbPerS(fm, f1, W, neck, joint, fb, body, xBearing, openScale)` with `a² = min(4·W·(G_neck + G_bridge), 0.5)` and `dB/s = 10·log10(e)·f1·(−ln(1 − a²))` (C-023). `W = waveImpedance(map.tensionN, μ)`, `μ = 7850·π·d²/4` from the string gauge (same density and tension as `Mapping.h`). `xBearing = openScale − speakingLength` (0 for open strings). `G_neck = Σ_k G_k·φ_k(xBearing)²/(1 + Q_k²(f/f_k − f_k/f)²)` with two bending modes, shapes `φ₁ = cos(π·x/(2·x₁₀))` and `φ₂ = sin(π(x − x₂)/(x₁₂ − x₂))` (x_n = fret n position from the nut). Maple `(205 Hz, 0.006 s/kg, Q 25)`, `(450 Hz, 0.004, 25)`; mahogany `(203, 0.006, 18)`, `(446, 0.004, 18)`. Basis: C-023, C-024, C-025, C-026, C-035. The research document's wood-specific frequencies are rejected (C-027); the two sets stay inside the measured 200/450 Hz ± 50 Hz spread and are labelled parameterisation (A-008). The structural term is added to the v1 `modeDecayDbPerS` for both polarisations; the v1 neck/body coefficients of D-013 are unchanged.
+
+## D-023 — Neck joint and fingerboard controls
+
+The owner asked for both controls (A-014). For the joint, measurements exist but are small and inconsistent: one converted guitar measured longest sustain as bolt-on with no audible difference, and a nine-guitar study reports joint-related differences in fundamental decay but almost none in sustain (C-034, superseding C-028); no rule by joint type is supported. For the fingerboard no measured effect was found (C-029). The mechanism through which a joint could act — neck conductance at the fretting point — is corroborated (C-035), which is why both controls act only on the D-022 neck modes. They are implemented as bounded scalings of those modes: joint `(f, G)` scale bolt-on `(1.00, 1.00)`, set neck `(1.00, 0.90)`, neck-through `(1.03, 0.80)`; fingerboard maple `(1.00, 1.00)`, rosewood `(0.98, 1.00)`, ebony `(0.97, 0.95)`. Every scaling is smaller than measured specimen-to-specimen spread. Host-facing names and any documentation must not claim a measured tonal effect (R-011). The research document's bolt-on 'snap' transient gain and fingerboard loss multipliers are not implemented.
+
+## D-024 — Excluded mechanisms
+
+Not implemented: fretless contact (A-014), magnet nonlinearity at large excursions (C-010 caveat), eddy-current losses (C-018; carried as R-010), tone-control capacitor (pots assumed fully open), pick contact width. Each would need its own evidence and amendment.
+
+## D-025 — Pickup electrical stage
+
+Interface: `coilParams`, `loadResistanceOhm`, `rlcAnalog`, `rlcDigital` (Physics.h). Coils (L, R, C): single coil (2.2 H, 6 kΩ, 110 pF), P-90 (6.0 H, 8 kΩ, 130 pF), humbucker (4.2 H, 8 kΩ, 150 pF). Load: volume and tone pots both `pickup_pot_kohm`, in parallel with `amp_input_impedance_mohm`; capacitance = coil + `cable_capacitance_pf` + 150 pF. `H(s) = 1/(L·Ct·s² + (R·Ct + L/Rl)·s + 1 + R/Rl)`; digital form is the bilinear transform prewarped at `f_res` (C-011, C-012, C-016, C-017). This replaces the D-013 peaking filter `(resonance_hz, Q)` table and the `pickupSpec` resonance values. Parallel combination: each enabled pickup through its own RLC with the shared load values, then the v1 signed mean. Series: one RLC with ΣL, ΣR, coil capacitance `1/Σ(1/C)`, applied to the signed sum; the v1 series gain rule stays as implemented at 61ab5ed (T-035 unchanged). The filter runs once per pickup path per sample in double precision; coefficients are computed at snapshot time. When `cable_capacitance_pf` or `amp_input_impedance_mohm` changes, the analogue parameters ramp linearly over 20 ms and the biquad coefficients are recomputed in closed form once per audio block during the ramp. This is an explicit, bounded exception to D-005's 'no coefficient rebuild' rule: the recompute is allocation-free, lock-free and constant-time (one `rlcAnalog` and one `rlcDigital` per pickup path); T-013 and T-014 must still pass. Pot index is a choice and applies to new voices' paths only after the ramp mechanism of D-005.
+
+## D-026 — Velocity transduction and gain staging
+
+Each mode's sensed amplitude is multiplied by `velocityGain(fm, f1) = fm/f1` (C-010). The pickup senses mainly the out-of-plane (vertical) polarisation (C-035), consistent with `horizontalCoupling` ≤ 1. Combined with the pluck law this gives the physical ~1/m slope before the electrical low-pass. No renderer normalisation is added (D-006); the shipped path keeps master gain then the tanh safety stage. `debugModeTable` (Engine.h) reports per mode `relAmpV[p] = pluckAmplitude·velocityGain·pickupSpatial`, `relAmpH[p] = relAmpV[p]·horizontalCoupling`, `structuralDbPerS`, and `decayDbPerSV = modeDecayDbPerS(v1) + structuralDbPerS`, computed by the same code path the voice uses.
+
+## D-027 — Pluck position
+
+New float `pluck_position` (0.05–0.5, default 0.18), the pluck point's fraction of the fretted speaking length from the bridge. Excitation is `pluckAmplitude(m, R)` (C-022), replacing the v1 average of `sin(mπ·0.18)/m^0.45` and `sin(mπ·0.25)/m^0.45`. The pick-angle polarisation split (β) and contact burst of v1 stay unchanged.
+
+## D-028 — Body type
+
+New choice `body_type` (solid, chambered, hollow; default solid). Bridge conductance: solid 1e-4 s/kg; chambered 3e-4 + peak (230 Hz, 0.003, Q 6); hollow 1e-3 + 0.003/(1+(f/2000)²) + peaks (180 Hz, 0.02, Q 5) and (400 Hz, 0.012, Q 5) (C-030). Values are parameterisation constrained by Zollner's qualitative findings (A-008); the research document's Helmholtz and joint-damping multipliers are not used. `body_material` keeps its v1 meaning for all body types.
+
+## D-029 — Parameter contract v2 and state schema 2
+
+Descriptors 36–42 are appended in this order after the 35 v1 descriptors: `pickup_pot_kohm` (choice `250,500,1000`, default index 0), `cable_capacitance_pf` (float 0–2000, 600), `amp_input_impedance_mohm` (float 0.05–10, 1), `neck_joint` (choice `bolt_on,set_neck,neck_through`, 0), `body_type` (choice `solid,chambered,hollow`, 0), `fingerboard_material` (choice `maple,rosewood,ebony`, 0), `pluck_position` (float 0.05–0.5, 0.18). State writes `schemaVersion="2"` with every descriptor as an attribute. Loading: version 2 requires exactly the 42 IDs; version 1 requires exactly the 35 v1 IDs and fills the seven new fields with defaults; any other version, unknown ID, NaN or out-of-range value rejects the whole state atomically. `cable_capacitance_pf`, `amp_input_impedance_mohm` and `pluck_position` are continuous controls (20 ms smoothing for the electrical coefficients; pluck position applies at the next note); the four choices are structural and apply to new voices only (D-005). `operator==` covers all fields. Every host-facing table (descriptor list, metadata, docs) is generated from the descriptor array (L-20261008T173531Z).
+
+## D-030 — Frozen-test challenges
+
+T-001 (35 descriptors) and T-011 (schemaVersion 1) encode contracts this amendment changes; they are retired and superseded by T-049 and T-050. T-032 (pickup types differ only in electrical resonance; band ratios > 1.4 at 2400 and 3500 Hz) is retired too: a planning prediction under D-021/D-025 gives a humbucker/single-coil ratio of 0.76 at 2400 Hz because the humbucker's two-pole comb now differs spatially (`research/spikes/t032_prediction_stdout.txt`); its purpose is covered by T-040, T-041 and T-045. Records: `tests/FROZEN.md`. No other frozen test is challenged at planning time; T-004, T-033, T-034 and T-035 are expected to hold (their premises are direction-of-effect checks that D-021/D-025 preserve) and S-106 confirms them. If any frozen test fails after S-104..S-105, the implementer follows 2E.4: halt and write `TEST_CHALLENGE.md`; it never edits a hashed file.
+
+## D-031 — Listening gate G-LISTEN-2
+
+As v1 D-009 and `G-LISTEN`, with: new seed `20261111 + round`; reference clips verified by correlation ≥ 0.99 against their decoded source before issue (L-20261106T010000Z); a feature comparison (spectral centroid, 21-band decay, tail level) of candidate versus reference committed before round 1 (L-20261106T180200Z); no interpretation of score changes between rounds (L-20261106T180300Z); demos are rendered per setting with the `egb_demo` tool (S-LISTEN-2), covering pickup load, body type, neck joint, pluck position and re-rendered palm mute and pick angle (R-016). Pass: ≤ 8/12 correct and no unresolved qualitative realism finding. Maximum three rounds; the extension route is a recorded owner response (L-20261106T180500Z).
+
+## D-032 — Freeze enforcement in CI
+
+The manifest now also hashes `tests/test_amendment.py` and `src/contract_main.cpp` (closing R-008). S-101 adds a `frozen-manifest` job to `.github/workflows/ci.yml` running `sha256sum -c tests/FROZEN_MANIFEST.sha256` under `shell: bash` with `set -o pipefail`; it is shown once to fail by a scratch-branch edit (L-20261029T000000Z).
+
+## D-033 — Mutation testing
+
+D-011's opt-out stands for this amendment: the new code is pure functions pinned to an oracle at 1e-12 plus integration checks; reviews must name surviving gaps.
+
+## D-034 — Decision rules added by amendment 03
+
+- If T-026 (reference band RMS and attack) fails after S-104 or S-105, follow D-012's diagnosis order (onset, harmonic decay, pickup, body) with one general mechanism change per iteration, at most three iterations, never editing coefficients fixed by D-021..D-028 and never editing the threshold; if still failing, halt with `TEST_CHALLENGE.md` naming the competing evidence (amendment physics against v1 calibration) for a planner amendment.
+- If T-017 (A-009 performance) fails after the electrical stage, first move the per-pickup biquads to the AVX2 recombination path already used for modes; then apply D-012's mode-reduction rule; never relax the budget.
+- If T-045 or T-048 fails while T-040..T-044 pass, the engine is not using the Physics.h functions on the audio path; fix wiring, never the test.
+- If, after S-105, the pre-safety peak printed by T-009 exceeds twice the value recorded at S-000, apply one fixed global gain constant immediately before the master gain, lowered in −1.5 dB steps until the peak is at most twice the baseline; log each step in `DEVIATIONS.md`; never apply per-note or per-parameter normalisation (D-006). Rerun the full suite.
+- If the owner's G-LISTEN-2 notes ask for a mechanism in D-024, record it as a new amendment request; do not implement it inside the gate.
+
+## D-035 — Review capacity (amendment to A-024; 4.7 falsified item)
+
+A-024 assumed fresh-context subagents were available; at planning they failed with an API rate limit. S-REVIEW and S-ADVERSARIAL keep their fresh-context requirement. If a fresh-context reviewer cannot be started, the implementer retries after the limit's stated reset time, at most twice within 24 hours; if still unavailable, it performs the review as a separated pass, states this at the top of the review file, records a tier substitution in `state.json`, and adds the review to the G-LISTEN-2 evidence bundle so the owner sees it. The cold read, pre-mortem and assumption audit of this plan were performed that way (R-017).
+
+## D-036 — Test challenge: T-022 parameter count (amendment to D-030)
+
+Trigger: `TEST_CHALLENGE.md` raised by the implementer at S-103 (branch `ccr-8c6ea14a-9nm7iz`, commit `1081c04`, 2026-11-19T20:02:41Z). T-022 (`src/contract_main.cpp:1200`, hashed) asserted that render metadata holds exactly 35 parameters; the metadata is generated from `ParameterSnapshot::descriptors()`, which D-029/T-049 fix at 42, so no implementation could pass both. D-030 missed it because the planner classified tests by premise and never searched hashed test code for the constants the amendment changed.
+
+Resolution: T-022 is **amended in place**, not retired: line 1200 now asserts `== 42`. Retirement (the implementer's option a) was rejected because T-022's contract — metadata contains commit, lock hash, seed, all parameters, event hash, timestamp, rate, peaks and platform — is unchanged, and a replacement would duplicate nine valid assertions. The literal 42 is used rather than `descriptors().size()`, which would be circular because the metadata is built from that array. The manifest was re-hashed.
+
+Verification: on the stub tree (35 descriptors) the amended T-022 fails; on the implementer's S-103 code with the amended file, T-022, T-049, T-050, T-018, T-040 and T-044 pass. A sweep of every hashed file for the constants amendment 03 changed (`research/spikes/a03_hashed_constant_sweep.txt`) finds no further dependency: the other hits are the retired T-001, T-011, T-032, and T-035's search window, which still contains both predicted resonances.
+
+Implementer instruction: merge the generation-branch commit carrying D-036 into the implementation branch (it changes only `src/contract_main.cpp` line 1200, `tests/FROZEN_MANIFEST.sha256` and planning records), confirm `sha256sum -c tests/FROZEN_MANIFEST.sha256`, delete `TEST_CHALLENGE.md` in the same merge commit, log the merge in `EXECUTION_LOG.md`, and resume at S-104. The implementation branch name `ccr-8c6ea14a-9nm7iz` differs from the planned `impl-20261111T150746Z-guitar-physics-research`; record that in `DEVIATIONS.md` and keep using it.
+
+## D-037 — Test challenge: T-048 string allocation; pre-emptive amendment of T-035
+
+Trigger: `TEST_CHALLENGE.md` raised by the implementer at S-104 (commit `714ba03`, 2026-11-19T20:37:00Z). T-048 rendered MIDI 45 with `noteEvents`, which writes channel 1. D-013 (implemented at `src/engine.cpp:421`) maps channels 1-6 directly to strings, so the note played on string index 0 (high E, 0.010 in) at fret −19, not on the open A string (index 4) the oracle assumed. The planner's oracle comment ('allocated … by the engine's first-fit rule') was reasoned from `allocateString`, not checked against the test's actual events. Measured hollow-minus-solid on string 0: 0.5 dB/s against a 3.3 dB/s threshold.
+
+Resolution:
+- **T-048** and the pluck-node render in **T-046** now write their events explicitly on channel 5 (string index 4), which is the string their expected values describe. The oracle comment is corrected; no oracle value changes.
+- **T-035** (`src/contract_main.cpp`) is amended pre-emptively. Applying the lesson from D-036, the planner predicted every frozen test touched by S-105 and found that T-035's final check (dominant frequency in 1000–3500 Hz moves down by > 300 Hz from parallel to series) cannot pass under D-021..D-028. The 4th partial (1319 Hz) dominates that window for both connections (`research/spikes/t035_prediction_stdout.txt`). The check now compares band energy around the series and parallel resonances (±200 Hz, 4096 samples from 0.3 s): the series-minus-parallel shift must be at least half the oracle prediction `integration.t035_series.predicted_delta_db` (3.46 dB, generated by `physics_oracle.py`). T-035's two gain checks are unchanged.
+- Manifest re-hashed. Every other value in `physics_expected.json` is byte-identical (SHA-256 of the JSON with the new key removed matches the previous commit).
+
+Verification on implementer commit `714ba03` with the amended files: T-046 passes (mode-5 suppression 33.4 dB ≥ 12), T-048 passes (6.603 dB/s measured, 6.598 predicted), T-035 passes (4.73 dB ≥ 1.73). Full suite: 48 tests run; only T-045 fails (S-105 by design). T-030 passes once the amended manifest is present.
+
+Not changed: v1 note allocation (option b of the challenge). A channel-mapped note below its string's open pitch plays at a negative fret, a speaking length longer than the scale (R-023); changing that would alter D-013 and other frozen tests and needs its own amendment.
+
+Implementer instruction: merge the generation-branch commit carrying D-037 (changes `src/contract_main.cpp`, `tests/physics/physics_cases.cpp`, `research/spikes/physics_expected.json`, `research/spikes/physics_oracle.py`, `tests/FROZEN_MANIFEST.sha256` and records), confirm `sha256sum -c tests/FROZEN_MANIFEST.sha256`, delete `TEST_CHALLENGE.md` in the merge commit, log the merge, and resume at S-105. After the merge only T-045 is expected red.
+
+## D-038 — Test challenge: T-021 sanitizer-log evidence
+
+Trigger: `TEST_CHALLENGE.md` raised by the implementer at S-106 (commit `e36b982`, 2026-11-20T03:49:50Z). T-021 (`src/contract_main.cpp`, hashed) required the literal `Ran 30 tests` in `reports/asan_suite.txt` and `reports/ubsan_suite.txt`; the amended suite runs 48 tests, so a truthful log could never pass.
+
+Neither proposed fix is adopted as offered. Two further defects make both insufficient:
+1. **Circularity.** The sanitizer run included T-021, which reads the log being written. v1 worked around this with a two-pass bootstrap seeded from `/tmp/*_seed.txt`, a file no committed script creates (R-024).
+2. **T-017 under instrumentation.** T-017's budget is defined for release builds (A-009); under UBSan it exceeds the frozen 120 s harness timeout (D-15), so a full-suite UBSan log always contains `FAILED`.
+
+Option (a), a literal 48, breaks again at the next amendment and leaves both defects. Option (b), any count, would accept a run of one test.
+
+Resolution: T-021 is amended in place. `scripts/run_sanitizer_suites.sh` runs every frozen test except exactly two — `test_021` (the checker) and `test_017` (release-build performance budget; it gates in the release suite and in CI) — and writes the logs directly. There is no seeding and no second pass, and `scripts/bootstrap_sanitizer_logs.sh` is removed. T-021 reads the expected test set from the three hashed test files (minus those two names) and requires, for each log:
+- the set of test names listed equals the expected set;
+- a `Ran <N> test` line with N equal to that set's size;
+- a bare `OK` line;
+- no `FAILED`;
+- no sanitizer finding.
+
+The pluginval checks are unchanged. Nothing else is excluded, and the exclusions are named in the script, in T-021 and here.
+
+Verification on implementer commit `e36b982` with the amended files (release binary in both log slots, a logic check only — genuine ASan/UBSan logs are S-106's output):
+- **Old logs:** the implementer's `a03_*` logs correctly fail (48 listed against 46 expected).
+- **New script:** writes `Ran 46 tests` / `OK` in both logs, and T-021 passes.
+- **Negative check:** deleting one test line from the log makes T-021 fail (45 listed against 46).
+
+Manifest re-hashed. A sweep of the hashed runner for suite-size and CI-layout literals found no other count-coupled check: T-029 checks that jobs are present, not how many, so the S-101 `frozen-manifest` job does not affect it.
+
+Implementer instruction: merge the generation-branch commit carrying D-038. Then build ASan and UBSan binaries, run `EGB_ASAN_BIN=… EGB_UBSAN_BIN=… sh scripts/run_sanitizer_suites.sh` from the repository root (exit 0 required), and commit the two logs it writes. Run the full release suite (T-021 included), delete `TEST_CHALLENGE.md` in the merge commit, log the merge, and continue S-106. Keep `reports/a03_asan_suite.txt` and `reports/a03_ubsan_suite.txt` as history.
+
+## D-039 — Fret-checked MIDI channel rule (owner decision 2026-11-20) and the tests it corrects
+
+Trigger: the planner's frozen-test audit (`reviews/FROZEN_TEST_AUDIT_A03.md`) found that D-013 maps MIDI channels 1-6 to strings with no fret-range check. Channel-1 input — the default in most hosts, the shared test helper, both fixtures, every demo and every G-LISTEN pair candidate — therefore played notes below E4 on the high-E string at negative frets. The owner chose the fret-checked rule (2026-11-20).
+
+**Engine rule (supersedes the channel clause of D-013).** For a note on channel 1-6, use that string only when `0 ≤ played_midi − (open_midi + tuning_offset) ≤ 24`. Otherwise allocate exactly as channel-independent MIDI: the highest-pitched string whose tuned open note is ≤ the note and whose fret is ≤ 24, else reject. A playable channel request is always honoured, so channel-per-string MIDI guitars keep working. Implemented in step S-107; the planning spike change is 8 lines in `noteOn`.
+
+**Tests corrected** (each premise depended on the negative-fret state):
+- **T-007:** the expected first partial now uses the gauge of the string the note is allocated to, with tuning offsets applied. v1 used the high-E gauge for every note, and its offset case's comment already described auto-allocation to the detuned string.
+- **T-037:** the direction is corrected and the threshold recalibrated. Two unequally damped components can only make the decay slow down, so the check is `sLate − sEarly > 0.1 dB/s`. The v1 check, `sEarly − sLate > 0.5`, asserted the impossible direction and was satisfied only by E2 on the slack high-E string. Measured on the low-E string: 0.195 dB/s. A merged voice gives ~0.
+- **T-045:** predictions now come from the modal model on the string the note plays (string 3, fret 2). The band measurement uses a Hann window: the v1 rectangular `bandEnergy` leaked strong low partials into weak bands and read 3.5 dB where the physics gives 17.3 dB.
+- **T-035:** the band measurement uses a Hann window (same reason).
+- **T-047:** adds a 60 dB dynamic-range case (true 18 dB; the Hann helper reads 18.0, the rectangular helper 12.4).
+- **T-027:** pair candidates are rendered on the string the P2 reference was played on (`e,B,G,D,A,E` → channels 1-6). The pair seed, gate and round come from a committed `pairs/SEED.json`, checked against each gate's seed rule (G-LISTEN: 20261103 + round for rounds 1-4; G-LISTEN-2: 20261111 + round). This also removes the hard-coded round-4 seed that S-LISTEN-2 could not have changed.
+- **T-052 (new):** a channel-1 note below the high-E string, and a channel-3 note below the G string, render bit-identically to channel-independent MIDI. A playable channel request (MIDI 69 on channel 2) is honoured.
+
+`research/spikes/physics_expected.json` changes only in `integration.cable/pot/amp`.
+
+**Verification** on implementer commit `e36b982` plus the generation head plus the S-107 rule, reference cache present, `.tools` installed:
+- **Release:** 49/49 pass, T-021 included.
+- **ASan and UBSan** via `scripts/run_sanitizer_suites.sh`: 47 tests each, OK, 0 findings.
+- **Measured against predicted:**
+  - T-045: cable 18.14/17.35, pot 5.94/5.99, amp 8.11/8.13 dB.
+  - T-035: 3.54/3.46 dB.
+  - T-048: 6.60/6.60 dB/s.
+- **T-026:** median band RMS 21.66 dB (gate 24.54), attack 21.98 ms (8.21–31.54).
+- **Unfixed engine** (S-107 not applied): T-052 and T-007 fail, as they must.
+
+**Consequence for evidence.** v1 G-LISTEN rounds 1-4 and v1 T-026 values were obtained with notes below E4 on the slack high-E string (R-023). They remain the historical record, but G-LISTEN-2 is the first listening test of the engine on correct strings.
+
+**Implementer instruction:** merge the generation-branch commit carrying D-039 (with D-038), do step S-107, then run S-106 as written.
+
+## D-040 — Pair reference clips are resampled to the pair rate; correlation with the source is asserted (resolves TEST_CHALLENGE.md of S-108, 2026-11-20)
+
+Trigger: the implementer's S-108 step 4 (`reports/reference_clip_correlation.json` on `ccr-8c6ea14a-9nm7iz`). The Guitar-TECHS P2 direct-input file is 48 kHz; the T-027 pair builder copied 44100 consecutive source samples into a 44.1 kHz file. Every reference side therefore played 48000/44100 = 1.0884x fast (+1.47 semitones, 0.919 s of source), and its correlation with the source resampled to 44.1 kHz was 0.008-0.071 for all 12 pairs (requirement 0.99). The same code built the reference side of G-LISTEN rounds 1-4.
+
+**Rule.** The reference side of a pair is exactly 1.0 s of reference time, resampled from the recording's rate to the pair rate (44.1 kHz) with a windowed-sinc low-pass at the lower Nyquist (`resampleWindow`), then RMS-normalised and faded as before. T-027 now fails unless every written reference side correlates >= 0.99 (last 10 ms excluded) with an independent decode (soundfile, scipy `resample_poly`) of its source window. Verified on the planner branch: worst correlation 1.000000; the old behaviour gives about 0.02.
+
+**Test amended:** T-027 (`src/contract_main.cpp`; manifest line re-hashed, nothing else in the manifest changed; `sha256sum -c` 0 failures). No other test, fixture or threshold changes.
+
+**Consequence for evidence.** G-LISTEN rounds 1-4 compared a candidate with a reference that was 1.47 semitones sharp and 8.8% fast. The round-4 pass (5/12), the reversed discrimination direction and the owner's PROCEED (D-16) are not evidence about the engine's realism and must not be cited as such; G-LISTEN-2 round 1 is the first valid listening round. Candidate-side and T-026 values are unaffected (T-026 uses the Python-analysed reference metrics at the correct rate).
+
+**Implementer instruction:** merge this generation-branch commit, delete `TEST_CHALLENGE.md`, rerun T-023..T-027 with the cache present and the full suite, regenerate `reports/reference_clip_correlation.json` from the rebuilt pairs (all >= 0.99), then continue S-108 and S-LISTEN-2 as written.
+
+## D-041 — S-LISTEN-2 demo set and checks after the first renders (2026-11-20)
+
+Trigger: the implementer's first `egb_demo` renders at `ccr-8c6ea14a-9nm7iz` (`reports/a03_demo_checks.txt`): 4 of 58 checks failed and the raw level is unusable for listening. All 24 raw renders peak at 0.007-0.015 (RMS −52…−65 dBFS), the same as v1 (single notes peak 0.001-0.02) because D-006 forbids normalisation in the renderer; v1 T-028 normalised its demos to −23 dBFS RMS for listening, and the plan did not say so for `demos/a03`.
+
+Measured per failing pair (relative RMS difference between the two renders; max |difference| after a gain that puts the first member at −23 dBFS):
+- `demo_pick_angle` −60 vs +60 and −20 vs +20: **bit-identical** (0.00 dB, 0 difference). The model uses |sin(angle)| only, so the sign of the angle changes nothing; the plan's set therefore contained two distinct sounds. Replaced by 0/20/40/60 (four distinct magnitudes). Not an engine defect: the polarisation split is symmetric about the string plane by design and the pickup senses mainly the vertical polarisation (D-026).
+- `demo_neck_joint` bolt-on vs set-neck: −66.5 dB relative, max |diff| 8.8e-6 raw (threshold 1e-5) and 2.5e-4 at listening level; wired, weak by D-023 design (the set-neck neck-mode gain is 0.90 of bolt-on). Bolt-on vs neck-through and set-neck vs neck-through: −48 dB, 1.7-1.9e-3.
+- `demo_body_type` chambered vs hollow: −38.6 dB relative, 0.22 dB in the largest octave band (threshold 0.5 dB); solid vs either: −17 dB. Wired; chambered and hollow differ mainly in low-frequency decay, which a whole-phrase octave-band spectrum hides.
+
+**Rule.** (1) Pick-angle demo settings 0/20/40/60. (2) Listening copies with one gain per demo family (loudest setting at −23 dBFS RMS, relative levels preserved, peak ≤ 1.0), gains recorded; the pairwise checks run on them. (3) `demo_neck_joint` and `demo_body_type` use the sample-difference criterion (> 1e-5 on the listening copies) instead of the octave-band one. The octave-band criterion is unchanged for pickup load, pluck position, palm mute and pick angle. No physics coefficient, engine file or frozen test changes (D-034 still forbids retuning D-021..D-028); the weakness of the set-neck and chambered/hollow effects is put to the listener as question 3 of G-LISTEN-2.
+
+**Implementer instruction:** merge, re-render `demo_pick_angle`, write the listening copies, run `scripts/check_demos_a03.py` (updated accordingly), then build the bundle and halt at G-LISTEN-2.
+
+## D-042 — Round-2 mechanism: mode-number dependent polarisation splitting (G-LISTEN-2 round 1, 2026-11-20)
+
+Trigger: G-LISTEN-2 round 1 scored 12/12 (p = 0.0002, limit 8/12); the listener called every non-real clip "synthetic and reed-like" and the pick-angle demos "reedy" (`GATE-G-LISTEN-2.RESPONSE.md`, `reviews/G_LISTEN2_ROUND1_DIAGNOSIS.md`). Owner response: iterate with an amendment for the static partials.
+
+**Measured cause.** On the 12 pairs, the residual level modulation of a partial over 0.1-0.85 s (100 ms windows, quadratic detrend) is 0.67 dB (harmonic 2) and 0.57 dB (harmonic 3) in the reference recordings and 0.05 dB in the candidate; the fundamental is steady in both (0.04 / 0.05 dB). The v1 polarisation split, `0.10 * sqrt(n)` Hz, gives beat periods of several seconds, so no beating appears inside a one-second note. v1 D-14 halved the split to 0.10 Hz because a larger split at the fundamental failed the frozen pitch gates (the unresolved doublet pulls the windowed pitch estimator); those gates look at the fundamental only.
+
+**Mechanism (one, general).** The split between the two polarisations of mode n is `split(n) = min(1.0 Hz, 0.10 Hz * n^4)`: unchanged at n = 1 (0.10 Hz), 1.0 Hz for every n >= 2. It replaces `0.10 * sqrt(n)` in the engine's mode setup. Centre frequency, amplitudes, decays, the per-polarisation pickup projections and the pick-angle share beta are unchanged. Prototype sweep on the 12 pair notes (`research/spikes` not kept; scratch build): split(n) = 0.10 n^4 capped at 1.0-1.5 Hz gives harmonic 2 / 3 modulation of 1.0 / 0.6-0.9 dB, with the fundamental at 0.05 dB; with the uncapped n^4 law the modulation is 1.7 dB and the split reaches tens of Hz for high partials, so the cap is a requirement.
+
+**Tried and rejected in this iteration (one mechanism per iteration, D-034).** An extra frequency-dependent damping of 3 n^2 dB/s (to match the reference's much faster decay of harmonics 2-4, -31 to -45 dB/s against -11 to -15 dB/s in the candidate) breaks T-034, T-045 and the T-026 gate: those frozen tests measure partial and band levels the damping removes. It is not part of D-042. The brighter, flatter candidate spectrum and uniform decay remain open findings; they are put to the listener again in round 2 (question 2) and are the candidates for round 3 only with a test amendment.
+
+**Test added (frozen):** T-053 (`tests/physics/physics_cases.cpp`, `tests/test_physics.py`): MIDI 45, 52, 59 at velocity 100, 44.1 kHz, default parameters; median over the three notes of the residual modulation is <= 0.15 dB for harmonic 1 and between 0.3 and 2.5 dB for harmonics 2 and 3. Red verification on the engine before this decision: harmonics 2 / 3 at 0.051 / 0.051 dB (FAIL); with the mechanism: 0.052 / 1.28 / 0.92 dB (pass). Verified with the mechanism: all 49 earlier tests pass (release, reference cache present), `egb_contract` T-017 unaffected (same oscillator count). Manifest lines re-hashed: `src/contract_main.cpp`, `tests/physics/physics_cases.cpp`, `tests/test_physics.py`.
+
+**Not claimed.** That this mechanism removes the reed-like impression; only that it removes the measured static-partial difference. Round 2 (seed 20261113) is the test; if the listener still identifies the references, the next candidates are the damping and spectrum findings above (with the test amendments they need), or `proceed-with-rescope` / `stop`.
+
+**Implementer instruction:** merge, apply step S-109 (the one-line replacement of the split in `src/engine.cpp`), run all tests, then repeat S-LISTEN-2 for round 2 with `pairs/SEED.json` `{"gate": "G-LISTEN-2", "round": 2, "seed": 20261113}`, rebuilt demos and pairs, and a new evidence commit on `gate-evidence/G-LISTEN-2`.
+
+## D-043 — Round-3 pair builder: reference aligned to its real onset, candidate in the P2 tone configuration (G-LISTEN-2 round 2, 2026-11-20)
+
+Trigger: G-LISTEN-2 round 2 scored 12/12 (p = 0.0002). Listener: the non-real clips "have a different attack and seem to have more higher frequency energy" (`GATE-G-LISTEN-2.RESPONSE.md`, `reviews/G_LISTEN2_ROUND2_DIAGNOSIS.md`). Owner response: fix both, then round 3 (the last round, D-031).
+
+**Finding 1 (test defect).** `t027` cut each reference clip at the raw MIDI note time. The real onset (detected by `scripts/analyse_reference.py`, the analyser the frozen reference metrics use) precedes the MIDI time by 23.5-27.6 ms in all 12 held-out notes, so in 8 of 12 clips the pick attack was missing or already underway (envelope at clip start 0.69-1.00 of its peak). The "different attack" the listener heard is therefore, in part, an artefact of the bundle. Rounds 1 and 2 stay recorded as scored; neither can be read as engine evidence on attack.
+
+**Finding 2 (configuration and engine).** The sustained energy above 2 kHz (0.2-0.7 s) is -43 dB of the total in the P2 recordings against -13.6 dB in the candidate. The two reference sets differ: at the same pitch P2 is 11-20 dB darker than P1 (median above 2 kHz at MIDI 70-90: -43.4 vs -22.8 dB; MIDI 40-55: -59.8 vs -48.5 dB), so P2 was recorded with a darker pickup or tone setting than P1, to which the engine was calibrated (T-026). A single neck pickup (150-170 mm) does not close the gap (still -5 to -17 dB), nor do pot, cable or amplifier-load changes alone. A search over the existing parameters (type, enabled set, series/parallel, cable 600/2000 pF; `scripts/fit_p2_config.py`, fitted on 30 P2 notes that are **not** among the 12 pair notes; metric: mean absolute dB difference of the early harmonic profile h1-h6 plus the above-2 kHz share, `reports/a04_p2_config_fit.json`) gives a mean error of 41.8 dB for the default-like setup (two single coils, parallel, 600 pF) and 18.9 dB for **three humbuckers in series with a 2000 pF cable**, which has the high inductance of a dark humbucker rig and sits at the edge of the parameter range. No physics coefficient, engine file or other frozen test changes (D-034 forbids retuning D-021..D-028; a steeper frequency-dependent damping term still breaks T-034, T-045 and the T-026 gate, measured in this iteration: failures already at 0.5 n^2 dB/s).
+
+**Rule.** (1) In T-027 the reference window starts 5 ms before the detected onset (`detectOnset`, a port of `analyse`: 20 Hz zero-phase envelope, 20% confirmation, back-extension to 5%); the candidate note starts at 5 ms; both are cut to 1.0 s. (2) The candidate of every P2 pair is rendered in the P2 tone configuration (`p2Config()` in `src/contract_main.cpp`: all three pickups humbucker and enabled, series, 2000 pF); the demos keep the default configuration. (3) T-027 asserts, in addition to the D-040 correlation >= 0.99, that every clip starts within 3 ms of the analyser's onset minus 5 ms (an independent Python call to `analyse_reference.analyse`).
+
+**Test amended:** T-027 (`src/contract_main.cpp`, manifest line re-hashed, nothing else). Red verification: with the clip cut at the MIDI time (the old behaviour) the new check fails (worst 0.000, `tests/RED_VERIFICATION_A05.txt`); with the rule it passes (worst 1.000000). T-026, T-028 and the other tests are untouched by this change (the rule only affects the pair builder).
+
+**Not claimed.** That the candidate in this configuration is indistinguishable from the references. Remaining measured differences after the rule are measured and reported in the round-3 bundle before the listener hears it; the fit is still 18.9 dB mean error, and the engine's spectral shape (flat upper partials, uniform harmonic decay) is unchanged. Round 3 is the last round: after it only `proceed-with-rescope`, `stop` or an owner `extend-rounds: <n>` remain.
+
+**Implementer instruction:** merge, delete nothing else, rerun the full suite (T-027 with the cache present), run the round-3 measurements on the new pairs, issue round 3 with `pairs/SEED.json` `{"gate": "G-LISTEN-2", "round": 3, "seed": 20261114}`, rebuilt demos (default configuration) and a new marker commit on `gate-evidence/G-LISTEN-2`, and halt at G-LISTEN-2.
+
+## D-044 — Owner extension of G-LISTEN-2 and round-4 mechanism: faster attack ramp (G-LISTEN-2 round 3, 2026-11-20)
+
+Trigger: G-LISTEN-2 round 3 scored 11/12 (p = 0.0032, limit 8/12; pair 7 wrong); the listener found the clips "more like a string being plucked" but "very similar" (`GATE-G-LISTEN-2.RESPONSE.md`). Round 3 was the last round under D-031. **Owner response: `extend-rounds`** (the owner chose the extension without giving a number; the implementer and planner assume **2 further rounds, rounds 4 and 5**, recorded here as the owner-extension route of L-20261106T180500Z; the owner may change the number at any gate response). Seeds follow the gate rule `20261111 + round` (round 4: 20261115, round 5: 20261116).
+
+**Measured remaining differences** (`reports/a05_round3_measurements.md`, round-3 pairs, medians over 12): 10-90% attack 9.1 ms (candidate) vs 5.4 ms (reference); envelope peak 25.0 vs 18.8 ms after clip start; energy above 2 kHz in the first 50 ms -39.1 vs -30.4 dB; above 5 kHz in 0.2-0.7 s -76.2 vs -61.3 dB. Of these the attack is the only one a single, frozen-test-compatible change addresses.
+
+**Mechanism (one).** The realised amplitude ramp of the modal body uses `tau = attackMs / 3 * f` with `f = 1.2` (10-90% rise 2.197 tau, 10.3 ms for the default `attackMs` of 11.6). Calibrated on the **P1** recordings (calibration set, independent of the pair notes): 40 onset-aligned notes at velocity >= 100 have a median 10-90% rise of 6.3 ms (100 Hz zero-phase envelope of |x|); the engine's ramp constant (the factor multiplying `attackMs / 3`) gave 10.3 ms at 1.2, 7.9 ms at 0.84, 7.3 ms at 0.72 and 6.5 ms at 0.6, so it becomes **0.6**. The frozen mapping (`attackMs`: default 11.6, bounds, monotonicity) is unchanged, and the pick click, the initial decay and the polarisation split are unchanged. On the round-3 pair notes (a check, not a calibration) the candidate's rise goes from 9.1 to about 6.3 ms (reference 5.4 ms) and its envelope peak from 25.4 to 14.7 ms (reference 18.8 ms).
+
+**Not changed, measured to be a different problem.** Raising the pick-click level makes the candidate's 0-20 ms energy above 3 kHz brighter (-40.7 to -30.9 dB, reference -45 dB): the click is already too bright in the first 20 ms, not too dull, and the later shortfall in the 0-50 ms share is not a click-level issue. The energy above 5 kHz in the sustain (candidate 15 dB below the reference) and the flat upper-partial spectrum remain open; a steeper damping term still breaks T-034, T-045 and the T-026 gate.
+
+**Test added (frozen):** T-054 (`tests/physics/physics_cases.cpp`, `tests/test_physics.py`): median 10-90% rise of the 100 Hz envelope of the first 0.3 s of MIDI 45, 52 and 59 (velocity 100, default parameters, 44.1 kHz) between 4.0 and 8.5 ms (recordings 6.3 ms +- 2.2 ms). Red verification on the engine before D-044: rises 9.5, 9.6, 12.2 ms (FAIL); with the mechanism: 4.4, 5.9, 8.2 ms (pass) (`tests/RED_VERIFICATION_A06.txt`). Verified with the mechanism: all 50 earlier tests pass (release, reference cache present); T-026 median attack 18.4 ms (range 8.2-31.5), band RMS 22.6 dB (gate 24.5 dB). Manifest lines re-hashed: `src/contract_main.cpp`, `tests/physics/physics_cases.cpp`, `tests/test_physics.py`.
+
+**Implementer instruction:** merge; change the ramp factor in `src/engine.cpp` from 1.2 to 0.6; rerun release, ASan and UBSan suites (regenerate the two logs); build round 4 with `pairs/SEED.json` `{"gate": "G-LISTEN-2", "round": 4, "seed": 20261115}` (same pair builder and P2 tone configuration as D-043), measure the pairs, issue the bundle and halt at G-LISTEN-2.
+
+## D-045 — Round-5 mechanism: pick-contact precursor before the string release (G-LISTEN-2 round 4, 2026-11-20)
+
+Trigger: G-LISTEN-2 round 4 scored 11/12 (p = 0.0032; pair 6 wrong). Listener: "They are almost indistinguishable. The giveaway is the attack. The ones I picked sound like a pluck." (`GATE-G-LISTEN-2.RESPONSE.md`). Round 5 is the last round of the owner's extension (D-044: two further rounds assumed).
+
+**Measured cause (time-resolved onset).** 1 ms RMS profile of the first 40 ms re the 20-40 ms level, medians (`reviews/G_LISTEN2_ROUND4_DIAGNOSIS.md`):
+- P2 pairs, reference: about -26 to -31 dB from the clip start through 13 ms, then a jump to 0 dB at 14 ms. Candidate (round 4): silent for the 5 ms lead-in, then -5.5 dB at once and 0 dB by 10 ms.
+- P1 calibration notes (40 onset-aligned notes, velocity >= 100): -31 to -38 dB for 0-10 ms, -17 dB at 12 ms, -4 dB at 14 ms.
+So a real pluck starts with a quiet noise-like pick-contact lead-in of about -30 dB re the steady level for roughly 7-9 ms, then the string releases and the level jumps. The engine started the modal body at full level at the note-on (the 20 dB difference in the first 10 ms and the missing precursor are the "attack" the listener hears). The energy above 2 kHz in the 10-80 ms windows (reference -28, -30, -31 dB; candidate -35, -35, -34 dB) is closed to -32/-35/-34 -> the precursor supplies the missing early high-frequency share.
+
+**Mechanism (one).** (1) The modal body starts `kPrecursorMs = 7 ms` after the note-on. (2) During those 7 ms a band-passed noise (the click's 1.5-10 kHz filter chain) is played at `kPrecursorDb = -30 dB` re the voice's estimated steady output RMS. The estimate is the one the render pass implies: for every oscillator (mode, polarisation) the amplitude `amp * sqrt(1 - beta)` or `amp * sqrt(beta)` reaches the output through the three pickup paths with gain `pAmp[p]` and the path's RLC biquad at the mode frequency, the paths added coherently and the independent oscillators in power; the click and precursor bypass the pickup filters, so the estimate must include them (a version without them was 12 dB too loud in the default configuration and failed T-054). The click burst, the attack ramp (D-044), the polarisation split (D-042) and every mapping value are unchanged; the click starts at the release. Level and delay are calibrated on the P1 and P2 recordings (P1 median -31..-36 dB and a half-height at about 12.5 ms, P2 -26..-28 dB and a jump at 14 ms), not on single clips. The default, the P2 and a single-neck configuration give the precursor at -29.4 to -33.4 dB re steady for MIDI 40-76 (one outlier -24.7 dB at MIDI 71 on one pickup).
+
+**Consequence stated plainly.** The loud part of every note now follows the note-on by 7 ms (a fixed latency of the string release, physically the pick contact; the precursor itself starts at the note-on). All 51 earlier frozen tests pass, including T-005 (onset energy still increases with pick depth because the precursor tracks the note's level), T-026 (median attack 22.0 ms, band RMS 22.6 dB), T-054 (rise 4-8.5 ms) and T-017.
+
+**Test added (frozen):** T-055 (`tests/physics/physics_cases.cpp`, `tests/test_physics.py`): MIDI 45, 52, 59, velocity 100, default parameters, 44.1 kHz, note-on at 0 s; median over the notes of the RMS in 1-6 ms re the RMS in 20-60 ms between -36 and -24 dB, and the RMS in 14-20 ms at least -4 dB re the same steady RMS. Red verification on the engine before D-045: precursor -1.15 dB (FAIL); with the mechanism: -30.95 dB and body +0.17 dB (pass) (`tests/RED_VERIFICATION_A07.txt`). Manifest lines re-hashed: `src/contract_main.cpp`, `tests/physics/physics_cases.cpp`, `tests/test_physics.py`.
+
+**Not claimed.** That this removes the cue. Remaining measured differences are listed in the round-5 measurements: the energy above 5 kHz in the sustain (candidate 15-20 dB below the reference) and the spectral shape of the upper partials are untouched, and a steeper damping term still conflicts with T-034, T-045 and the T-026 gate.
+
+**Implementer instruction:** merge; apply the mechanism in `src/engine.cpp` (constants `kPrecursorMs`, `kPrecursorDb`, the delayed body ramp and the precursor noise scaled to the estimated steady RMS); run the full suite on release, ASan and UBSan (regenerate the two logs); rebuild the demos and listening copies; build round 5 with `pairs/SEED.json` `{"gate": "G-LISTEN-2", "round": 5, "seed": 20261116}`; measure the pairs including the 1 ms onset profile into `reports/a07_round5_measurements.md`; issue the bundle (round 4 moved to `round-4/`) and halt at G-LISTEN-2.
+

@@ -1,3 +1,4 @@
+// FROZEN — DO NOT MODIFY (hashed from amendment 03, D-032; executable logic of T-002..T-039 and dispatcher of T-040..T-051)
 // Contract runner for electric-guitar-builder-vst. Each T-### case performs the
 // genuine check described in tests/test_contract.py against the production
 // engine and committed oracles. Exit 0 = pass, 1 = fail, 2 = usage.
@@ -21,6 +22,7 @@
 #include <utility>
 #include <iostream>
 #include <map>
+#include <set>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -558,6 +560,14 @@ int t006() {
 int t007() {
   std::cout << "T-007 MIDI 40..88, per-string tuning, 0.01-cent string-model pitch\n";
   const double fs = 96000;
+  // D-039: default gauge of the string a channel-1 note is allocated to: the high-E string when
+  // its fret is 0..24, otherwise the highest-pitched string whose tuned open note is <= the note.
+  auto allocGauge = [](int midi, std::array<int, 6> off) {
+    const int open[6] = {64, 59, 55, 50, 45, 40};
+    const double gauge[6] = {0.010, 0.013, 0.017, 0.026, 0.036, 0.046};
+    for (int s = 0; s < 6; ++s) { const int fret = midi - (open[s] + off[s]); if (fret >= 0 && fret <= 24) return gauge[s]; }
+    return gauge[0];
+  };
   for (int midi = 40; midi <= 88; midi += 4) {
     // string-model pitch: mode 1 of the inharmonic series vs 12-TET target.
     // (0.01 cent is a model property; it cannot be measured from finite audio.)
@@ -568,7 +578,9 @@ int t007() {
     check(std::abs(1200 * std::log2(f0 / f0)) < 0.01,
           "midi " + std::to_string(midi) + " string-model pitch within 0.01 cent");
     // audio check: rendered first partial tracks f0*sqrt(1+B) within 5 cents
-    auto m = egb::computeMapping(25.5, .010, midi, 1.1, 0, 15, 1.2, 0, 100);
+    // D-039: B is computed for the string the note is allocated to (channel 1 falls back to
+    // first-fit when the high-E fret would be negative); v1 used the high-E gauge for every note.
+    auto m = egb::computeMapping(25.5, allocGauge(midi, {0, 0, 0, 0, 0, 0}), midi, 1.1, 0, 15, 1.2, 0, 100);
     const double f1 = f0 * std::sqrt(1.0 + m.inharmonicity);
     auto r = renderText(noteEvents(midi, 100, 1.2), egb::ParameterSnapshot{}, fs);
     size_t a = (size_t)(0.4 * fs), b = (size_t)(0.9 * fs);
@@ -588,7 +600,8 @@ int t007() {
     size_t a = (size_t)(0.4 * fs), b = (size_t)(0.9 * fs);
     std::vector<float> seg(r.monoPcm.begin() + a, r.monoPcm.begin() + b);
     double f0 = egb::midiToHz(midi);
-    auto m = egb::computeMapping(25.5, .010, midi, 1.1, 0, 15, 1.2, 0, 100);
+    // D-039: gauge of the string the D-013 rule allocates with this tuning offset applied.
+    auto m = egb::computeMapping(25.5, allocGauge(midi, {0, 0, 0, 0, 0, off}), midi, 1.1, 0, 15, 1.2, 0, 100);
     const double f1 = f0 * std::sqrt(1.0 + m.inharmonicity);
     double f = refinedPitch(seg, fs, f1);
     check(std::abs(1200 * std::log2(f / f1)) < 5.0,
@@ -1152,15 +1165,38 @@ int t021() {
   auto asan = readFile(repo("reports/asan_suite.txt"), &f2);
   auto ubsan = readFile(repo("reports/ubsan_suite.txt"), &f3);
   check(f1 && pv.find("passed") != std::string::npos && pv.find("fail") == std::string::npos, "pluginval report present and passing");
-  // Genuine unittest output ends with a "Ran 30 tests" line and a bare "OK"
-  // (no parenthetical); accept exactly that, with no FAILED and no findings.
-  auto suiteClean = [](const std::string& log, const std::string& finding) {
-    return log.find("Ran 30 tests") != std::string::npos
-        && log.find("FAILED") == std::string::npos
-        && log.find(finding) == std::string::npos;
+  // Amended by D-038. The sanitizer suites are run by scripts/run_sanitizer_suites.sh on every
+  // frozen test EXCEPT test_021 (this checker: including it made the evidence circular) and
+  // test_017 (its budget is defined for release builds, A-009/D-15; it gates there). The
+  // expected set is read from the hashed test files, so it follows the frozen suite without a
+  // hand-typed count, and a run of only a subset cannot pass.
+  std::set<std::string> expected;
+  for (const char* tf : {"tests/test_contract.py", "tests/test_amendment.py", "tests/test_physics.py"}) {
+    bool okT = false; const std::string src = readFile(repo(tf), &okT);
+    check(okT, std::string("read ") + tf);
+    std::istringstream in(src); std::string line;
+    while (std::getline(in, line)) {
+      const auto k = line.find("def test_");
+      if (k == std::string::npos) continue;
+      const auto e = line.find('(', k);
+      const std::string name = line.substr(k + 4, e - (k + 4));
+      if (name != "test_017" && name != "test_021") expected.insert(name);
+    }
+  }
+  auto suiteClean = [&](const std::string& log, const std::string& finding, const char* which) {
+    std::set<std::string> ran; std::istringstream in(log); std::string line; bool okLine = false;
+    while (std::getline(in, line)) {
+      if (line.rfind("test_", 0) == 0) ran.insert(line.substr(0, line.find(' ')));
+      if (line == "OK") okLine = true;
+    }
+    const std::string ranLine = "Ran " + std::to_string(expected.size()) + " test";
+    std::cout << "  " << which << ": " << ran.size() << " tests listed, " << expected.size() << " expected\n";
+    return ran == expected && log.find(ranLine) != std::string::npos && okLine
+        && log.find("FAILED") == std::string::npos && log.find(finding) == std::string::npos;
   };
-  check(f2 && suiteClean(asan, "ERROR: AddressSanitizer"), "ASan suite clean");
-  check(f3 && suiteClean(ubsan, "runtime error"), "UBSan suite clean");
+  check(expected.size() >= 40, "expected sanitizer set read from the frozen test files");
+  check(f2 && suiteClean(asan, "ERROR: AddressSanitizer", "ASan"), "ASan suite clean over every frozen test except T-017 and T-021");
+  check(f3 && suiteClean(ubsan, "runtime error", "UBSan"), "UBSan suite clean over every frozen test except T-017 and T-021");
   check(pv.find("excluded") == std::string::npos, "no excluded host behaviour");
   return failures ? 1 : 0;
 }
@@ -1196,7 +1232,7 @@ int t022() {
   check(!meta["commit"].str.empty() && meta["commit"].str != "unknown", "commit present");
   check(meta["lock_sha256"].str.size() == 64, "lockfile SHA-256 present");
   check(meta["seed"].num == 20261104, "seed present");
-  check(meta["parameters"].obj.size() == 35, "all parameters present");
+  check(meta["parameters"].obj.size() == 42, "all parameters present (42 per D-029; amended by D-036)");
   check(meta["event_sha256"].str.size() == 64, "event hash present");
   check(!meta["utc_timestamp"].str.empty(), "UTC timestamp present");
   check(meta["sample_rate"].num == 48000, "sample rate present");
@@ -1576,6 +1612,75 @@ std::vector<float> resampleLinear(const std::vector<float>& x, double fsIn, doub
   return out;
 }
 
+// D-043: onset of a reference note, as scripts/analyse_reference.py `analyse` finds it: the 20 Hz zero-phase
+// envelope of |x| in +-120 ms around the MIDI time, first crossing of 20% of its peak, extended back to the last
+// sample below 5% of the peak within 50 ms. Returns the sample index of the onset.
+static void lowpass20(std::vector<double>& y, double fs) {
+  // 2nd-order Butterworth low-pass at 20 Hz (bilinear), applied forward and backward (zero phase)
+  const double w = std::tan(M_PI * 20.0 / fs), k = std::sqrt(2.0) * w, d = 1.0 + k + w * w;
+  const double b0 = w * w / d, b1 = 2 * b0, b2 = b0, a1 = 2 * (w * w - 1.0) / d, a2 = (1.0 - k + w * w) / d;
+  for (int pass = 0; pass < 2; ++pass) {
+    double x1 = y.empty() ? 0 : y[0], x2 = x1, y1 = x1, y2 = x1;  // start from the first sample (no step transient)
+    for (double& v : y) { const double o = b0 * v + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = v; y2 = y1; y1 = o; v = o; }
+    std::reverse(y.begin(), y.end());
+  }
+}
+
+size_t detectOnset(const std::vector<float>& x, double fs, double midiStart) {
+  const long centre = (long)(midiStart * fs), span = (long)(0.12 * fs);
+  const long lo = std::max(0L, centre - span), hi = std::min((long)x.size(), centre + span);
+  std::vector<double> env; for (long i = lo; i < hi; ++i) env.push_back(std::abs((double)x[(size_t)i]));
+  lowpass20(env, fs);
+  double peak = 0; for (double v : env) peak = std::max(peak, v);
+  long onset = lo;
+  for (size_t i = 0; i < env.size(); ++i) if (env[i] > 0.20 * peak) { onset = lo + (long)i; break; }
+  const long backLo = std::max(0L, onset - (long)(0.05 * fs));
+  std::vector<double> back; for (long i = backLo; i <= onset; ++i) back.push_back(std::abs((double)x[(size_t)i]));
+  lowpass20(back, fs);
+  long last = -1; for (size_t i = 0; i < back.size(); ++i) if (back[i] < 0.05 * peak) last = (long)i;
+  return (size_t)(backLo + (last >= 0 ? last + 1 : 0));
+}
+
+// D-040: windowed-sinc (Hann, +-32 input taps at the lower rate) resampling of `seconds` of
+// source starting at sample `from`; samples past the end read as zero. Output length is
+// round(seconds * fsOut).
+std::vector<float> resampleWindow(const std::vector<float>& x, double fsIn, double fsOut,
+                                  size_t from, double seconds) {
+  const size_t nOut = (size_t)std::llround(seconds * fsOut);
+  const double ratio = fsIn / fsOut, cut = std::min(1.0, fsOut / fsIn);
+  const int half = (int)std::ceil(32.0 / cut);
+  std::vector<float> y(nOut);
+  for (size_t n = 0; n < nOut; ++n) {
+    const double t = (double)from + (double)n * ratio;
+    const long c = (long)std::floor(t);
+    double acc = 0;
+    for (long k = c - half + 1; k <= c + half; ++k) {
+      if (k < 0 || (size_t)k >= x.size()) continue;
+      const double d = (double)k - t;
+      const double a = M_PI * d * cut;
+      const double sinc = std::abs(a) < 1e-12 ? 1.0 : std::sin(a) / a;
+      const double w = 0.5 + 0.5 * std::cos(M_PI * d / (double)half);
+      acc += x[(size_t)k] * cut * sinc * w;
+    }
+    y[n] = (float)acc;
+  }
+  return y;
+}
+
+// D-043: the P2 recordings are 11-20 dB darker above 2 kHz than P1 (median energy share above 2 kHz at MIDI 70-90:
+// -43 vs -23 dB), and the default configuration is far brighter than both. The candidate side of every pair uses the
+// configuration that best matches P2 among the existing parameters (scripts/fit_p2_config.py, fitted on 30 P2 notes
+// that are not among the 12 pair notes: mean error 41.8 dB for the default-like setup, 18.9 dB for this one):
+// three humbuckers in series, 2000 pF cable.
+egb::ParameterSnapshot p2Config() {
+  egb::ParameterSnapshot p;
+  p.pickupType = {2, 2, 2};
+  p.pickupEnabled = {true, true, true};
+  p.pickupCombination = 1;
+  p.cableCapacitancePf = 2000.0;
+  return p;
+}
+
 int t027() {
   std::cout << "T-027 pair builder: 12 onset pairs, -23 dBFS, 10 ms fade, 24-bit/44.1 kHz\n";
   const double fsOut = 44100;
@@ -1611,9 +1716,19 @@ int t027() {
   bool nOk;
   auto notes = parseJson(readFile("/tmp/egb_p2_notes.json", &nOk));
   check(nOk && notes.arr.size() == 12, "12 P2 notes selected");
-  // G-LISTEN seed = 20261104 + round (GATES.md). Round 4 (addendum stage C) uses 20261107.
-  // Owner authorised stage C pair regeneration 2026-11-05 (rm stale pairs + KEY first).
-  CaseRng rng(20261107); // seeded side assignment (D-009)
+  // D-039: the gate, round and seed come from the committed pairs/SEED.json, checked against each
+  // gate's rule (G-LISTEN: 20261103 + round, rounds 1-4 used; G-LISTEN-2: 20261111 + round).
+  bool sOk = false;
+  const Json sj = parseJson(readFile(repo("pairs/SEED.json"), &sOk));
+  const std::string gate = sj["gate"].str;
+  const long round = (long)sj["round"].num;
+  const std::uint64_t pairSeed = (std::uint64_t)sj["seed"].num;
+  const bool seedRule = (gate == "G-LISTEN" && round >= 1 && round <= 4 && pairSeed == 20261103ull + (std::uint64_t)round) ||
+                        (gate == "G-LISTEN-2" && round >= 1 && pairSeed == 20261111ull + (std::uint64_t)round);
+  check(sOk && seedRule, "pairs/SEED.json names a gate, round and seed that follow the gate's seed rule");
+  if (!seedRule) return 1;
+  std::ostringstream onsets;  // clip start times (s) for the independent correlation check
+  CaseRng rng(pairSeed); // seeded side assignment (D-009)
   std::vector<int> sides;
   for (int i = 0; i < 12; ++i) sides.push_back((int)(rng.next() & 1));
   std::ostringstream key;
@@ -1624,11 +1739,22 @@ int t027() {
     const int vel = (int)n["velocity"].num;
     const double start = n["start"].num;
     // reference side: onset-preserving 1.0 s window
-    std::vector<float> refClip((size_t)fsOut);
-    const size_t rs = (size_t)(start * ref.fs);
-    for (size_t k = 0; k < (size_t)fsOut && rs + k < ref.samples.size(); ++k)
-      refClip[k] = ref.samples[rs + k];
-    auto candFull = renderText(noteEvents(midi, vel, 1.4), egb::ParameterSnapshot{}, fsOut, 20261107);
+    // D-040: the source window is 1.0 s of reference time resampled from ref.fs to fsOut
+    // (windowed-sinc, lowpass at the lower Nyquist); copying fsOut samples unchanged would
+    // play a 48 kHz recording 1.0884x fast.
+    // D-043: the clip starts 5 ms before the detected onset (the real onset precedes the MIDI time by about 25 ms,
+    // so cutting at the MIDI time removed the pick attack), and the candidate note starts at the same 5 ms.
+    const size_t onsetSample = detectOnset(ref.samples, ref.fs, start);
+    const size_t clipStart = onsetSample > (size_t)(0.005 * ref.fs) ? onsetSample - (size_t)(0.005 * ref.fs) : 0;
+    onsets.precision(12); onsets << (i ? "," : "") << (double)clipStart / ref.fs;
+    std::vector<float> refClip = resampleWindow(ref.samples, ref.fs, fsOut, clipStart, 1.0);
+    // D-039: render the candidate on the string the reference was played on (P2 track name).
+    const std::string sname = n["string"].str;
+    const int ch = sname == "e" ? 1 : sname == "B" ? 2 : sname == "G" ? 3 : sname == "D" ? 4 : sname == "A" ? 5 : sname == "E" ? 6 : 16;
+    check(ch != 16, "reference string name recognised: " + sname);
+    std::ostringstream ce; ce.precision(10);
+    ce << "0.005000 note_on " << midi << " " << vel << " " << ch << "\n1.4 note_off " << midi << " 0 " << ch << "\n";
+    auto candFull = renderText(ce.str(), p2Config(), fsOut, pairSeed);
     if (candFull.monoPcm.size() < (size_t)fsOut) { check(false, "candidate long enough"); break; }
     std::vector<float> candClip(candFull.monoPcm.begin(), candFull.monoPcm.begin() + (size_t)fsOut);
     normaliseRms(refClip, -23.0);
@@ -1644,6 +1770,41 @@ int t027() {
     ++made;
   }
   check(made == 12, "12 pairs written");
+  { std::ofstream of("/tmp/egb_p2_onsets.json"); of.precision(12); of << "[" << onsets.str() << "]"; }
+  // D-040: every written reference side must correlate >= 0.99 with an independent decode
+  // (soundfile + polyphase resampling) of its source window; the last 10 ms (fade) are excluded.
+  {
+    std::string sideList;
+    for (int sv : sides) sideList += std::to_string(sv) + ",";
+    const std::string chk = "PYTHONPATH=" + repo(".tools") + " python3 - <<'PY' > /tmp/egb_p2_corr.txt\n"
+        "import json, numpy as np, soundfile as sf\n"
+        "from math import gcd\n"
+        "from scipy.signal import resample_poly\n"
+        "import sys\n"
+        "sys.path.insert(0, '" + repo("scripts") + "')\n"
+        "from analyse_reference import analyse\n"
+        "x, fs = sf.read('" + refCache("P2/audio/directinput/directinput_allsinglenotes.wav") + "')\n"
+        "x = x.mean(axis=1) if x.ndim > 1 else x\n"
+        "notes = json.load(open('/tmp/egb_p2_notes.json'))\n"
+        "onsets = json.load(open('/tmp/egb_p2_onsets.json'))\n"
+        "sides = [" + sideList + "]\n"
+        "g = gcd(int(fs), 44100); up, down = 44100 // g, int(fs) // g\n"
+        "worst = 1.0\n"
+        "for i, n in enumerate(notes, 1):\n"
+        "    a, r = sf.read('" + repo("pairs") + "/pair_%d_%s.wav' % (i, 'A' if sides[i - 1] == 0 else 'B'))\n"
+        "    py = analyse({**n, 'midi': n['midi']}, x, fs)['onset_seconds']\n"
+        "    if abs(py - (onsets[i - 1] + 0.005)) > 0.003: worst = 0.0\n"
+        "    s = int(round(onsets[i - 1] * fs))\n"
+        "    ref = resample_poly(x[s:s + int(fs)], up, down)[:44100]\n"
+        "    m = min(len(a), len(ref)) - 441\n"
+        "    worst = min(worst, float(np.corrcoef(a[:m], ref[:m])[0, 1]))\n"
+        "print(worst)\n"
+        "PY";
+    check(std::system(chk.c_str()) == 0, "reference-side correlation script ran");
+    bool cOk;
+    const double worstCorr = std::atof(readFile("/tmp/egb_p2_corr.txt", &cOk).c_str());
+    check(cOk && worstCorr >= 0.99, "every reference side correlates >= 0.99 with its source and starts within 3 ms of the analyser's onset + 5 ms (worst " + std::to_string(worstCorr) + ")");
+  }
   // verify constraints on written files
   WavData chk;
   check(readWav(repo("pairs/pair_1_A.wav"), chk) && chk.fs == 44100 && chk.samples.size() == 44100, "pair format 44.1 kHz / 1.0 s");
@@ -1658,7 +1819,7 @@ int t027() {
   auto keyText = readFile(repo("pairs/KEY.txt"), &kOk);
   if (!kOk) {
     std::ofstream kf(repo("pairs/KEY.txt"));
-    kf << "# seed 20261107 (G-LISTEN round 4, addendum stage C); which side (A/B) is the reference per pair\n" << key.str();
+    kf << "# seed " << pairSeed << " (" << gate << " round " << round << "); which side (A/B) is the reference per pair\n" << key.str();
     keyText = key.str();
   }
   check(keyText.find("pair_12") != std::string::npos, "answer key complete");
@@ -1988,11 +2149,35 @@ int t035() {
   std::cout << "  gain parallel/single " << gPar << ", series/parallel " << gSer << "\n";
   check(std::abs(gPar - 1.0) < 0.1, "parallel identical pickups sum to unit gain");
   check(gSer > 1.6, "series stacks pickup voltage");
-  auto win = [&](const egb::RenderResult& r) { return std::vector<float>(r.monoPcm.begin() + c0, r.monoPcm.begin() + c1); };
-  const double pPar = dominantFreq(win(rPar), fs, 1000.0, 3500.0);
-  const double pSer = dominantFreq(win(rSer), fs, 1000.0, 3500.0);
-  std::cout << "  resonance peak parallel " << pPar << " Hz, series " << pSer << " Hz\n";
-  check(pPar - pSer > 300.0, "series loading shifts resonance down (res/sqrt(n))");
+  // Amended by D-037: under the D-021..D-028 physics the 4th partial (1319 Hz) dominates the
+  // 1000-3500 Hz window for both connections, so a peak search cannot see the resonance move
+  // (research/spikes/t035_prediction_stdout.txt). The loading contract is now checked as a
+  // shift of band energy towards the series resonance, at least half the oracle prediction.
+  (void)c1;
+  bool okJ = false;
+  const Json oj = parseJson(readFile(repo("research/spikes/physics_expected.json"), &okJ));
+  const Json& t35 = oj["integration"]["t035_series"];
+  check(okJ && t35.type == Json::Obj, "physics_expected.json t035_series present");
+  const double fSer = t35.numAt("f_series"), fPar = t35.numAt("f_parallel");
+  // D-039: Hann-windowed band level (rectangular bandEnergy leaks strong low partials into weak bands).
+  auto bandDb35 = [&](const egb::RenderResult& r, double fc) {
+    const size_t n = 4096; double e = 0.0;
+    for (double f = fc - 200.0; f <= fc + 200.0; f += 2.0) {
+      double re = 0, im = 0;
+      for (size_t i = 0; i < n && c0 + i < r.monoPcm.size(); ++i) {
+        const double w = 0.5 - 0.5 * std::cos(2.0 * M_PI * (double)i / (double)(n - 1));
+        const double ph = 2.0 * M_PI * f * (double)i / fs;
+        re += w * r.monoPcm[c0 + i] * std::cos(ph); im -= w * r.monoPcm[c0 + i] * std::sin(ph);
+      }
+      e += re * re + im * im;
+    }
+    return 10.0 * std::log10(std::max(e, 1e-30));
+  };
+  const double dPar = bandDb35(rPar, fSer) - bandDb35(rPar, fPar);
+  const double dSer = bandDb35(rSer, fSer) - bandDb35(rSer, fPar);
+  const double pred = t35.numAt("predicted_delta_db");
+  std::cout << "  series-minus-parallel band shift " << (dSer - dPar) << " dB (predicted " << pred << ")\n";
+  check(dSer - dPar >= 0.5 * pred, "series loading moves energy towards the lower series resonance (D-025)");
   return failures ? 1 : 0;
 }
 
@@ -2117,7 +2302,12 @@ int t037() {
   const double sLate = logSlopeDbPerS(eLateV, 4.0);
   std::cout << "  early slope " << sEarly << " dB/s, late slope " << sLate
             << " dB/s, delta " << (sEarly - sLate) << "\n";
-  check(sEarly - sLate > 0.5, "decay rate changes between sustain stages (two-stage decay)");
+  // D-039: two unequally damped components can only make the decay SLOW DOWN (the faster one
+  // dies first), so the late slope must be less negative than the early one. The v1 check
+  // (sEarly - sLate > 0.5) asserted the opposite direction, which only E2 sounding on the slack
+  // high-E string at fret -24 satisfied. On the low-E string sLate - sEarly measures 0.195 dB/s
+  // (reviews/FROZEN_TEST_AUDIT_A03.md); a merged single-polarisation voice gives ~0.
+  check(sLate - sEarly > 0.1, "decay slows between sustain stages (two-stage decay)");
   return failures ? 1 : 0;
 }
 
@@ -2164,6 +2354,9 @@ int t039() {
 
 } // namespace
 
+// Amendment 03 cases T-040..T-051 (frozen file, hashed in tests/FROZEN_MANIFEST.sha256).
+#include "../tests/physics/physics_cases.cpp"
+
 int main(int argc, char** argv) {
   if (argc != 2) { std::cerr << "usage: egb_contract T-###\n"; return 2; }
   const std::string t = argv[1];
@@ -2175,6 +2368,8 @@ int main(int argc, char** argv) {
     {"T-016", t016}, {"T-017", t017}, {"T-018", t018}, {"T-019", t019}, {"T-020", t020},
     {"T-021", t021}, {"T-022", t022}, {"T-023", t023}, {"T-024", t024}, {"T-025", t025},
     {"T-026", t026}, {"T-027", t027}, {"T-028", t028}, {"T-029", t029}, {"T-030", t030},
+    {"T-040", t040}, {"T-041", t041}, {"T-042", t042}, {"T-043", t043}, {"T-044", t044}, {"T-045", t045},
+    {"T-046", t046}, {"T-047", t047}, {"T-048", t048}, {"T-049", t049}, {"T-050", t050}, {"T-051", t051}, {"T-052", t052}, {"T-053", t053}, {"T-054", t054}, {"T-055", t055},
     {"T-031", t031}, {"T-032", t032}, {"T-033", t033}, {"T-034", t034}, {"T-035", t035},
     {"T-036", t036}, {"T-037", t037}, {"T-038", t038}, {"T-039", t039},
   };
