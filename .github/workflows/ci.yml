@@ -44,12 +44,21 @@ jobs:
       - name: Build
         run: ninja -C build
       - name: Contract suite
-        run: EGB_CONTRACT_BIN=$PWD/build/egb_contract $EGB_SUITE
+        run: |
+          mkdir -p ci-out
+          rc=0
+          EGB_CONTRACT_BIN=$PWD/build/egb_contract $EGB_SUITE > ci-out/suite.log 2>&1 || rc=$?
+          cat ci-out/suite.log
+          exit $rc
+      - name: Collect build artefacts
+        if: always()
+        run: sh scripts/ci_collect.sh linux-x64-${{ matrix.build_type }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: linux-x64-reports-${{ matrix.build_type }}
-          path: reports/
+          name: linux-x64-${{ matrix.build_type }}-build
+          path: ci-out/
+          retention-days: 14
           if-no-files-found: error
 
   windows-x64:
@@ -75,12 +84,27 @@ jobs:
       - name: Contract suite
         run: |
           $env:EGB_CONTRACT_BIN = "$PWD/build/Release/egb_contract.exe"
-          python -m unittest discover -s tests -v
+          New-Item -ItemType Directory -Force ci-out | Out-Null
+          python -m unittest discover -s tests -v *> ci-out/suite.log
+          $rc = $LASTEXITCODE
+          Get-Content ci-out/suite.log
+          exit $rc
+      - name: Collect build artefacts
+        if: always()
+        shell: pwsh
+        run: |
+          $out = 'ci-out'
+          New-Item -ItemType Directory -Force $out | Out-Null
+          foreach ($f in 'build/Release/egb_contract.exe','build/Release/egb_demo.exe') { if (Test-Path $f) { Copy-Item $f $out } }
+          @("platform: windows-x64","commit: $env:GITHUB_SHA","run: $env:GITHUB_RUN_ID attempt $env:GITHUB_RUN_ATTEMPT","runner: $env:RUNNER_OS $env:RUNNER_ARCH","cmake: $((cmake --version | Select-Object -First 1))","toolset: ClangCL","compiler (msvc-dev-cmd environment): $((cl 2>&1 | Select-Object -First 1))") | Set-Content "$out/build-info.txt"
+          Get-ChildItem $out -File | ForEach-Object { $h = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(); "$h  $($_.Name)" } | Set-Content "$out/SHA256SUMS"
+          Get-ChildItem $out
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: windows-x64-reports
-          path: reports/
+          name: windows-x64-build
+          path: ci-out/
+          retention-days: 14
           if-no-files-found: error
 
   macos-arm64:
@@ -102,12 +126,21 @@ jobs:
       - name: Build
         run: ninja -C build
       - name: Contract suite
-        run: EGB_CONTRACT_BIN=$PWD/build/egb_contract $EGB_SUITE
+        run: |
+          mkdir -p ci-out
+          rc=0
+          EGB_CONTRACT_BIN=$PWD/build/egb_contract $EGB_SUITE > ci-out/suite.log 2>&1 || rc=$?
+          cat ci-out/suite.log
+          exit $rc
+      - name: Collect build artefacts
+        if: always()
+        run: sh scripts/ci_collect.sh macos-arm64
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: macos-arm64-reports
-          path: reports/
+          name: macos-arm64-build
+          path: ci-out/
+          retention-days: 14
           if-no-files-found: error
 
   linux-arm64:
@@ -129,12 +162,21 @@ jobs:
       - name: Build
         run: ninja -C build
       - name: Contract suite
-        run: EGB_CONTRACT_BIN=$PWD/build/egb_contract $EGB_SUITE
+        run: |
+          mkdir -p ci-out
+          rc=0
+          EGB_CONTRACT_BIN=$PWD/build/egb_contract $EGB_SUITE > ci-out/suite.log 2>&1 || rc=$?
+          cat ci-out/suite.log
+          exit $rc
+      - name: Collect build artefacts
+        if: always()
+        run: sh scripts/ci_collect.sh linux-arm64
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: linux-arm64-reports
-          path: reports/
+          name: linux-arm64-build
+          path: ci-out/
+          retention-days: 14
           if-no-files-found: error
 
   alpine-x64:
@@ -160,12 +202,21 @@ jobs:
       - name: Build
         run: ninja -C build
       - name: Contract suite
-        run: EGB_CONTRACT_BIN=$PWD/build/egb_contract python3 -m unittest discover -s tests -v
+        run: |
+          mkdir -p ci-out
+          rc=0
+          EGB_CONTRACT_BIN=$PWD/build/egb_contract python3 -m unittest discover -s tests -v > ci-out/suite.log 2>&1 || rc=$?
+          cat ci-out/suite.log
+          exit $rc
+      - name: Collect build artefacts
+        if: always()
+        run: sh scripts/ci_collect.sh alpine-x64
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: alpine-x64-reports
-          path: reports/
+          name: alpine-x64-build
+          path: ci-out/
+          retention-days: 14
           if-no-files-found: error
 
   oldest-toolchain:
@@ -194,10 +245,19 @@ jobs:
       - name: Build
         run: ninja -C build
       - name: Contract suite
-        run: EGB_CONTRACT_BIN=$PWD/build/egb_contract $EGB_SUITE
+        run: |
+          mkdir -p ci-out
+          rc=0
+          EGB_CONTRACT_BIN=$PWD/build/egb_contract $EGB_SUITE > ci-out/suite.log 2>&1 || rc=$?
+          cat ci-out/suite.log
+          exit $rc
+      - name: Collect build artefacts
+        if: always()
+        run: sh scripts/ci_collect.sh oldest-toolchain
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: oldest-toolchain-reports
-          path: reports/
+          name: oldest-toolchain-build
+          path: ci-out/
+          retention-days: 14
           if-no-files-found: error
