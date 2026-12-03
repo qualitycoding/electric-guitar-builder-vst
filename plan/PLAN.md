@@ -243,6 +243,18 @@ Branch: generation `gen-20261111T150746Z-guitar-physics-research`; implementatio
 - Gate: G-LISTEN-2 (round 4 of the owner extension, rounds 4-5)
 - Relevant decisions/claims: D-044, D-043, D-031
 
+### S-112 Pick-contact precursor and round 5 (D-045)
+- Tier: Sonnet
+- Profile: software; audio=true
+- Depends on: G-LISTEN-2 round 4 response (owner extension), D-045
+- Inputs: D-045; T-055; `src/engine.cpp`
+- Actions: 1. Merge the generation branch. 2. Implement the precursor and the delayed body ramp as D-045. 3. Run T-055 and the full suite on release, ASan and UBSan; regenerate `reports/asan_suite.txt` and `reports/ubsan_suite.txt`. 4. Re-render the demos and listening copies; build round 5 (seed 20261116); measure the pairs (1 ms onset profile, energy above 2 and 5 kHz, attack, harmonic profile, modulation) into `reports/a07_round5_measurements.md`, reporting every remaining difference; push, wait for CI, issue the bundle and halt at G-LISTEN-2.
+- Outputs: `src/engine.cpp`; `reports/a07_round5_measurements.md`; round-5 evidence on `gate-evidence/G-LISTEN-2`
+- Evidence produced: T-055
+- Done when: all tests and CI pass; the bundle verifies from its zip.
+- Gate: G-LISTEN-2 (round 5, the last round of the extension)
+- Relevant decisions/claims: D-045, D-044, D-043
+
 ### S-RETRO Retrospective
 - Tier: Opus (fresh context)
 - Profile: software; audio=true

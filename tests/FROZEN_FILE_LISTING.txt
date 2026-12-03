@@ -9,6 +9,7 @@ tests/RED_VERIFICATION_A03.txt
 tests/RED_VERIFICATION_A04.txt
 tests/RED_VERIFICATION_A05.txt
 tests/RED_VERIFICATION_A06.txt
+tests/RED_VERIFICATION_A07.txt
 tests/RED_VERIFICATION.txt
 tests/test_amendment.py
 tests/test_contract.py
