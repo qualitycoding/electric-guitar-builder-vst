@@ -996,7 +996,7 @@ static bool finite(double v) { return std::isfinite(v); }
 Result ParameterSnapshot::validate(const ParameterSnapshot& p) {
   auto range = [](const char* id, double v, ParamType t) -> Result {
     const ParameterDescriptor* d = nullptr;
-    for (auto& desc : kDescriptors) if (std::string(desc.id) == id) d = &desc;
+    for (auto& desc : kDescriptors) if (std::strcmp(desc.id, id) == 0) d = &desc;
     if (!d) return {false, std::string("unknown parameter id: ") + id};
     if (!finite(v)) return {false, std::string("non-finite value for ") + id};
     const double lo = std::min(d->minValue, d->maxValue), hi = std::max(d->minValue, d->maxValue);
@@ -1004,6 +1004,14 @@ Result ParameterSnapshot::validate(const ParameterSnapshot& p) {
     if (t == ParamType::Int && std::floor(v) != v) return {false, std::string("non-integer: ") + id};
     return {true, ""};
   };
+  // The success path allocates nothing (hosts call this from the audio thread when a parameter changes):
+  // ids are string literals and strings are built only for an error result.
+  static const char* const kGauge[6] = {"string_gauge_1_in", "string_gauge_2_in", "string_gauge_3_in", "string_gauge_4_in", "string_gauge_5_in", "string_gauge_6_in"};
+  static const char* const kTune[6] = {"tuning_offset_1_semitones", "tuning_offset_2_semitones", "tuning_offset_3_semitones", "tuning_offset_4_semitones", "tuning_offset_5_semitones", "tuning_offset_6_semitones"};
+  static const char* const kPType[3] = {"pickup_1_type", "pickup_2_type", "pickup_3_type"};
+  static const char* const kPPos[3] = {"pickup_1_from_bridge_mm", "pickup_2_from_bridge_mm", "pickup_3_from_bridge_mm"};
+  static const char* const kPEn[3] = {"pickup_1_enabled", "pickup_2_enabled", "pickup_3_enabled"};
+  static const char* const kPPh[3] = {"pickup_1_phase_inverted", "pickup_2_phase_inverted", "pickup_3_phase_inverted"};
   Result r = range("scale_length_mm", p.scaleLengthMm, ParamType::Float); if (!r.ok) return r;
   r = range("fret_crown_height_mm", p.fretCrownHeightMm, ParamType::Float); if (!r.ok) return r;
   r = range("fret_crown_width_mm", p.fretCrownWidthMm, ParamType::Float); if (!r.ok) return r;
@@ -1011,19 +1019,19 @@ Result ParameterSnapshot::validate(const ParameterSnapshot& p) {
   r = range("body_material", p.bodyMaterial, ParamType::Int); if (!r.ok) return r;
   r = range("string_material", p.stringMaterial, ParamType::Int); if (!r.ok) return r;
   for (int i = 0; i < 6; ++i) {
-    r = range((std::string("string_gauge_") + std::to_string(i + 1) + "_in").c_str(), p.stringGaugeIn[i], ParamType::Float);
+    r = range(kGauge[i], p.stringGaugeIn[i], ParamType::Float);
     if (!r.ok) return r;
-    r = range((std::string("tuning_offset_") + std::to_string(i + 1) + "_semitones").c_str(), p.tuningOffsetSemitones[i], ParamType::Int);
+    r = range(kTune[i], p.tuningOffsetSemitones[i], ParamType::Int);
     if (!r.ok) return r;
   }
   for (int i = 0; i < 3; ++i) {
-    r = range((std::string("pickup_") + std::to_string(i + 1) + "_type").c_str(), p.pickupType[i], ParamType::Int);
+    r = range(kPType[i], p.pickupType[i], ParamType::Int);
     if (!r.ok) return r;
-    r = range((std::string("pickup_") + std::to_string(i + 1) + "_from_bridge_mm").c_str(), p.pickupFromBridgeMm[i], ParamType::Float);
+    r = range(kPPos[i], p.pickupFromBridgeMm[i], ParamType::Float);
     if (!r.ok) return r;
-    r = range((std::string("pickup_") + std::to_string(i + 1) + "_enabled").c_str(), p.pickupEnabled[i] ? 1 : 0, ParamType::Int);
+    r = range(kPEn[i], p.pickupEnabled[i] ? 1 : 0, ParamType::Int);
     if (!r.ok) return r;
-    r = range((std::string("pickup_") + std::to_string(i + 1) + "_phase_inverted").c_str(), p.pickupPhaseInverted[i] ? 1 : 0, ParamType::Int);
+    r = range(kPPh[i], p.pickupPhaseInverted[i] ? 1 : 0, ParamType::Int);
     if (!r.ok) return r;
   }
   r = range("pickup_combination", p.pickupCombination, ParamType::Int); if (!r.ok) return r;

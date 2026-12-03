@@ -261,3 +261,110 @@ jobs:
           path: ci-out/
           retention-days: 14
           if-no-files-found: error
+
+  # VST3 plug-in (D-046): the separate plugin/ project builds the real .vst3 with full JUCE; pluginval (pinned v1.0.4,
+  # SHA-256 checked) validates it before the bundle is uploaded.
+  vst3-linux-x64:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: System packages for JUCE (graphics, X11)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libfreetype-dev libfontconfig1-dev libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev libxrandr-dev libxrender-dev libgl1-mesa-dev xvfb
+      - name: Provision JUCE (pinned third_party)
+        run: |
+          curl -fsSL https://codeload.github.com/juce-framework/JUCE/tar.gz/91ad83ae34a81e0833b1a2b0866f54846370ae53 | tar -xz
+          mkdir -p third_party
+          mv JUCE-91ad83ae34a81e0833b1a2b0866f54846370ae53 third_party/JUCE
+      - name: Configure
+        run: cmake -G Ninja -S plugin -B build-vst3 -DCMAKE_BUILD_TYPE=Release
+      - name: Build VST3
+        run: cmake --build build-vst3 --target egb_vst3_VST3
+      - name: Locate bundle
+        run: ls -R build-vst3/egb_vst3_artefacts/Release/VST3 | head -20
+      - name: pluginval
+        run: |
+          curl -fsSL -o pluginval.zip https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_Linux.zip
+          echo "c01c49d8063965c4c2dea8324468336768f5c9139e0b1caebde14c2400b55352  pluginval.zip" | sha256sum -c -
+          unzip -q pluginval.zip
+          chmod +x pluginval
+          mkdir -p pluginval-out
+          xvfb-run -a ./pluginval --strictness-level 5 --validate-in-process --output-dir "$PWD/pluginval-out" "$PWD/build-vst3/egb_vst3_artefacts/Release/VST3/Electric Guitar Builder.vst3"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vst3-linux-x64
+          path: |
+            build-vst3/egb_vst3_artefacts/Release/VST3/*.vst3
+            pluginval-out/
+          retention-days: 14
+          if-no-files-found: error
+
+  vst3-windows-x64:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+      - name: Provision JUCE (pinned third_party)
+        run: |
+          curl.exe -fsSL https://codeload.github.com/juce-framework/JUCE/tar.gz/91ad83ae34a81e0833b1a2b0866f54846370ae53 -o juce.tar.gz
+          tar -xzf juce.tar.gz
+          mkdir -p third_party
+          mv JUCE-91ad83ae34a81e0833b1a2b0866f54846370ae53 third_party/JUCE
+      - name: Configure
+        run: cmake -S plugin -B build-vst3 -T ClangCL -A x64
+      - name: Build VST3
+        run: cmake --build build-vst3 --config Release --target egb_vst3_VST3
+      - name: Locate bundle
+        run: Get-ChildItem -Recurse build-vst3/egb_vst3_artefacts/Release/VST3 | Select-Object -First 20 FullName
+      - name: pluginval
+        run: |
+          curl.exe -fsSL -o pluginval.zip https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_Windows.zip
+          $hash = (Get-FileHash pluginval.zip -Algorithm SHA256).Hash.ToLower()
+          if ($hash -ne "c08e61ce3b96db41636f8ec7e76f4c7e2c13ebdac7fa1b5a1f52b4f32ec715ab") { throw "pluginval checksum mismatch: $hash" }
+          Expand-Archive pluginval.zip -DestinationPath pluginval-bin
+          New-Item -ItemType Directory -Force pluginval-out | Out-Null
+          & "$PWD/pluginval-bin/pluginval.exe" --strictness-level 5 --validate-in-process --output-dir "$PWD/pluginval-out" "$PWD/build-vst3/egb_vst3_artefacts/Release/VST3/Electric Guitar Builder.vst3"
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vst3-windows-x64
+          path: |
+            build-vst3/egb_vst3_artefacts/Release/VST3/*.vst3
+            pluginval-out/
+          retention-days: 14
+          if-no-files-found: error
+
+  vst3-macos-arm64:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Provision JUCE (pinned third_party)
+        run: |
+          curl -fsSL https://codeload.github.com/juce-framework/JUCE/tar.gz/91ad83ae34a81e0833b1a2b0866f54846370ae53 | tar -xz
+          mkdir -p third_party
+          mv JUCE-91ad83ae34a81e0833b1a2b0866f54846370ae53 third_party/JUCE
+      - name: Configure
+        run: cmake -G Ninja -S plugin -B build-vst3 -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64
+      - name: Build VST3
+        run: cmake --build build-vst3 --target egb_vst3_VST3
+      - name: Locate bundle
+        run: ls -R build-vst3/egb_vst3_artefacts/Release/VST3 | head -20
+      - name: pluginval
+        run: |
+          curl -fsSL -o pluginval.zip https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_macOS.zip
+          echo "3c4c533bda0c5059eea3ddaea752d757ee2025041f0f47e6bcb0e87f6082b29f  pluginval.zip" | shasum -a 256 -c -
+          unzip -q pluginval.zip
+          mkdir -p pluginval-out
+          pluginval.app/Contents/MacOS/pluginval --strictness-level 5 --validate-in-process --output-dir "$PWD/pluginval-out" "$PWD/build-vst3/egb_vst3_artefacts/Release/VST3/Electric Guitar Builder.vst3"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vst3-macos-arm64
+          path: |
+            build-vst3/egb_vst3_artefacts/Release/VST3/*.vst3
+            pluginval-out/
+          retention-days: 14
+          if-no-files-found: error

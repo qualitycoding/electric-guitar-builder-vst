@@ -52,20 +52,22 @@ endif()
 
 # Minimal JUCE module set, compiled directly (no juceaide/helper tools, so the
 # build works on non-executable mounts and minimal hosts). The full JUCE
-# add_subdirectory path with the VST3 target is used on desktop CI; see
-# cmake/Desktop.cmake.
+# add_subdirectory path with the VST3 target is the separate project in
+# plugin/CMakeLists.txt (D-046).
 add_library(egb_juce STATIC
   ${EGB_JUCE_DIR}/modules/juce_core/juce_core_CompilationTime.cpp
   ${EGB_JUCE_DIR}/modules/juce_core/juce_core.cpp
   ${EGB_JUCE_DIR}/modules/juce_events/juce_events.cpp
-  ${EGB_JUCE_DIR}/modules/juce_audio_basics/juce_audio_basics.cpp)
+  ${EGB_JUCE_DIR}/modules/juce_audio_basics/juce_audio_basics.cpp
+  ${EGB_JUCE_DIR}/modules/juce_audio_processors_headless/juce_audio_processors_headless.cpp)
 target_include_directories(egb_juce PUBLIC ${EGB_JUCE_DIR}/modules)
 file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/egb_AppConfig.h
 "#pragma once\n"
 "#define JUCE_GLOBAL_MODULE_SETTINGS_INCLUDED 1\n"
 "#define JUCE_MODULE_AVAILABLE_juce_core 1\n"
 "#define JUCE_MODULE_AVAILABLE_juce_events 1\n"
-"#define JUCE_MODULE_AVAILABLE_juce_audio_basics 1\n")
+"#define JUCE_MODULE_AVAILABLE_juce_audio_basics 1\n"
+"#define JUCE_MODULE_AVAILABLE_juce_audio_processors_headless 1\n")
 if(MSVC)
   target_compile_options(egb_juce PUBLIC /FI"${CMAKE_CURRENT_BINARY_DIR}/egb_AppConfig.h")
 else()
@@ -97,19 +99,21 @@ if(APPLE)
     ${EGB_JUCE_DIR}/modules/juce_core/juce_core.cpp
     ${EGB_JUCE_DIR}/modules/juce_events/juce_events.cpp
     ${EGB_JUCE_DIR}/modules/juce_audio_basics/juce_audio_basics.cpp
-    src/engine.cpp src/plugin_processor.cpp src/contract_main.cpp
+    ${EGB_JUCE_DIR}/modules/juce_audio_processors_headless/juce_audio_processors_headless.cpp
+    src/engine.cpp src/plugin_processor.cpp src/vst_processor.cpp src/param_access.cpp src/contract_main.cpp
     PROPERTIES LANGUAGE OBJCXX)
   target_link_libraries(egb_juce PUBLIC
     "-framework Cocoa" "-framework Carbon" "-framework IOKit"
     "-framework CoreServices" "-framework Security"
-    "-framework SystemConfiguration" "-framework Accelerate" pthread)
+    "-framework SystemConfiguration" "-framework Accelerate"
+    "-framework CoreAudio" "-framework CoreMIDI" "-framework AudioToolbox" pthread)
 else()
   if(NOT WIN32)
     target_link_libraries(egb_juce PUBLIC pthread dl rt)
   endif()
 endif()
 
-add_library(egb_core STATIC src/engine.cpp src/plugin_processor.cpp src/physics.cpp)
+add_library(egb_core STATIC src/engine.cpp src/plugin_processor.cpp src/physics.cpp src/vst_processor.cpp src/param_access.cpp)
 target_include_directories(egb_core PUBLIC include)
 target_link_libraries(egb_core PUBLIC egb_juce)
 
