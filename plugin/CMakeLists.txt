@@ -71,7 +71,9 @@ target_sources(egb_vst3 PRIVATE
   ../src/physics.cpp)
 
 target_include_directories(egb_vst3 PRIVATE ../include ../src)
+# M_PI etc. are gated behind _USE_MATH_DEFINES on MSVC (the root project defines it for every target, see CMakeLists.txt).
 target_compile_definitions(egb_vst3 PRIVATE
+  _USE_MATH_DEFINES
   EGB_WITH_EDITOR=1
   EGB_COMMIT="${EGB_COMMIT}"
   JUCE_WEB_BROWSER=0
