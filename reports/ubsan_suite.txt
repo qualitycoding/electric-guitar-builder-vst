@@ -98,8 +98,20 @@ test_054 (tests.test_physics.Physics.test_054)
 T-054 — Integration: D-044 the 10-90% rise of the 100 Hz envelope of the first 0.3 s of default-parameter notes (MIDI 45, 52, 59 at velocity 100) has a median between 4.0 and 8.5 ms (recordings: 6.3 ms). ... ok
 test_055 (tests.test_physics.Physics.test_055)
 T-055 — Integration: D-045 a low pick-contact precursor (median -36..-24 dB re the steady level in 1-6 ms) precedes the string release, whose body has arrived by 14 ms. ... ok
+test_056 (tests.test_physics.Physics.test_056)
+T-056 — Unit: D-046 the VST3 processor exposes one host parameter per descriptor (42) with the descriptor id, range, default, type and choice names. ... ok
+test_057 (tests.test_physics.Physics.test_057)
+T-057 — Integration: D-046 the VST3 processor's default-parameter output is bit-identical to the headless render at block sizes 512, 37 and 4096, in stereo and mono. ... ok
+test_058 (tests.test_physics.Physics.test_058)
+T-058 — Integration: D-046 host parameter changes, before the first block and between blocks, reach the engine exactly as ParameterSnapshot changes through setParameters. ... ok
+test_059 (tests.test_physics.Physics.test_059)
+T-059 — Integration: D-046 state round trip through the VST3 processor, schema-1 migration, interchange with the facade, atomic rejection of corrupt, truncated, oversized and unknown-id state. ... ok
+test_060 (tests.test_physics.Physics.test_060)
+T-060 — Integration: D-046 host contract (instrument flags, bus layouts, tail), unusual sample rates and block sizes, an unsupported rate without an exception, and 26 parameter combinations. ... ok
+test_061 (tests.test_physics.Physics.test_061)
+T-061 — Integration: D-046 plugin/CMakeLists.txt (juce_add_plugin VST3 instrument), the entry point, no orphaned Desktop.cmake, and the three vst3 CI jobs with pluginval and an uploaded .vst3. ... ok
 
 ----------------------------------------------------------------------
-Ran 50 tests in 130.089s
+Ran 56 tests in 128.667s
 
 OK
