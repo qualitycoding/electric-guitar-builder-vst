@@ -2356,6 +2356,7 @@ int t039() {
 
 // Amendment 03 cases T-040..T-051 (frozen file, hashed in tests/FROZEN_MANIFEST.sha256).
 #include "../tests/physics/physics_cases.cpp"
+#include "../tests/vst/vst_cases.cpp"
 
 int main(int argc, char** argv) {
   if (argc != 2) { std::cerr << "usage: egb_contract T-###\n"; return 2; }
@@ -2370,6 +2371,7 @@ int main(int argc, char** argv) {
     {"T-026", t026}, {"T-027", t027}, {"T-028", t028}, {"T-029", t029}, {"T-030", t030},
     {"T-040", t040}, {"T-041", t041}, {"T-042", t042}, {"T-043", t043}, {"T-044", t044}, {"T-045", t045},
     {"T-046", t046}, {"T-047", t047}, {"T-048", t048}, {"T-049", t049}, {"T-050", t050}, {"T-051", t051}, {"T-052", t052}, {"T-053", t053}, {"T-054", t054}, {"T-055", t055},
+    {"T-056", t056}, {"T-057", t057}, {"T-058", t058}, {"T-059", t059}, {"T-060", t060}, {"T-061", t061},
     {"T-031", t031}, {"T-032", t032}, {"T-033", t033}, {"T-034", t034}, {"T-035", t035},
     {"T-036", t036}, {"T-037", t037}, {"T-038", t038}, {"T-039", t039},
   };
