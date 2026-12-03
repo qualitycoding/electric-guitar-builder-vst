@@ -3,6 +3,7 @@
 #include "egb/Mapping.h"
 #include "egb/Physics.h"
 #include <cmath>
+#include <complex>
 #include <limits>
 #include <cstdlib>
 #include <cstring>
@@ -71,6 +72,14 @@ inline double polarisationSplitHz(int n) {
   return std::min(1.0, 0.10 * x * x * x * x);
 }
 
+// Amendment 07 (D-045): pick-contact precursor. Real plucks (P1 and P2 direct-input, onset-aligned) show a low,
+// noise-like lead-in of about -30 dB re the steady level for roughly 7 ms before the string releases and the
+// level jumps to full; the engine started at full level at once. The modal body now starts kPrecursorMs after
+// the note-on and the lead-in is band-passed noise (the click's filters) at kPrecursorDb re the voice's
+// estimated steady modal RMS, so it scales with pitch, velocity and pick depth.
+constexpr double kPrecursorMs = 7.0;
+constexpr double kPrecursorDb = -30.0;
+
 struct Mode {
   double freq, decayDbPerS, amp; // amp includes excitation * sensing * aperture * width gain
   double structuralDbPerS;       // D-022 term already included in decayDbPerS (both polarisations)
@@ -116,6 +125,7 @@ struct Voice {
   bool active{false}, releasing{false};
   int stringIndex{0}, midiNote{0}, fret{0}, noteCounter{0};
   double startTime{0}, releaseTime{0};
+  double delayS{0};  // modal body starts this long after the note-on (D-045)
   double f0{0};
   Mapping map;
   std::vector<Mode> modes;
@@ -449,7 +459,9 @@ struct Engine::Impl {
     // a shaped pick click: band-passed (1.5k-10kHz), 12 ms, 2.5 ms exp decay,
     // speaking IMMEDIATELY at full level and decoupled from the body ramp,
     // which still governs the modal envelope (T-026 attack range preserved).
-    const int noiseLen = (int)(0.03 * sampleRate);
+    const int delayN = (int)std::lround(kPrecursorMs / 1000.0 * sampleRate);
+    v.delayS = (double)delayN / sampleRate;
+    const int noiseLen = (int)(0.03 * sampleRate) + delayN;
     if ((int)v.noiseBuf.size() < noiseLen) v.noiseBuf.resize(noiseLen);
     const double clickLen = std::min<int>(noiseLen, (int)(0.012 * sampleRate));
     // Calibrated so the 10-90% measured attack (T-026, frozen reference range
@@ -477,8 +489,39 @@ struct Engine::Impl {
       const double hpn = hpA * (hpY + w - hpX); // one-pole HP @1.5 kHz
       hpY = hpn; hpX = w;
       lpY = lpA * lpY + (1.0 - lpA) * hpn; // one-pole LP @10 kHz
-      const double env = i < clickLen ? std::exp(-i / sampleRate / 0.0025) : 0.0;
-      v.noiseBuf[i] = (float)(lpY * env * noiseLin);
+      const double env = i < delayN ? 0.0 : ((i - delayN) < clickLen ? std::exp(-(i - delayN) / sampleRate / 0.0025) : 0.0);
+      v.noiseBuf[i] = (float)(i < delayN ? lpY : lpY * env * noiseLin); // i < delayN: raw precursor, scaled below
+    }
+    {
+      // Precursor: the same filtered noise, scaled to kPrecursorDb re the estimated steady modal RMS
+      // (incoherent sum of the sinusoids: sqrt(sum a^2 / 2), times the ramp-free body gain).
+      // Steady modal level at the voice output, as the render pass builds it: every oscillator (mode, polarisation)
+      // has amplitude mEnv (= amp * sqrt(1 - beta) or amp * sqrt(beta)) and reaches the output through the three
+      // pickup paths with gain pAmp[p] and the path's RLC biquad H_p at the mode frequency; the paths add
+      // coherently, the independent oscillators add in power. The precursor bypasses the pickup filters, so the
+      // estimate includes them (without it the default and the dark configurations differ by about 12 dB).
+      double sumA2 = 0.0;
+      for (size_t m = 0; m < v.modes.size(); ++m) {
+        const double w = 2.0 * M_PI * v.modes[m].freq / sampleRate;
+        const std::complex<double> z1 = std::polar(1.0, -w), z2 = std::polar(1.0, -2.0 * w);
+        for (int pol = 0; pol < 2; ++pol) {
+          std::complex<double> acc(0.0, 0.0);
+          for (int p = 0; p < 3; ++p) {
+            const double g = v.pAmp[p][m * 2 + (size_t)pol];
+            if (g == 0.0) continue;
+            const Biquad& f = v.vPickupFilter[p];
+            acc += g * (f.b0 + f.b1 * z1 + f.b2 * z2) / (1.0 + f.a1 * z1 + f.a2 * z2);
+          }
+          const double env = v.modes[m].amp * std::sqrt(pol == 0 ? 1.0 - beta : beta);
+          sumA2 += std::norm(acc) * env * env;
+        }
+      }
+      const double steadyRms = v.map.amplitude * v.sumScale * std::sqrt(0.5 * sumA2);
+      double nr = 0.0;
+      for (int i = 0; i < delayN; ++i) nr += (double)v.noiseBuf[(size_t)i] * v.noiseBuf[(size_t)i];
+      nr = std::sqrt(nr / std::max(1, delayN));
+      const double g = nr > 0.0 ? std::pow(10.0, kPrecursorDb / 20.0) * steadyRms / nr : 0.0;
+      for (int i = 0; i < delayN; ++i) v.noiseBuf[(size_t)i] = (float)(v.noiseBuf[(size_t)i] * g);
     }
     v.noisePos = 0;
     // Amendment 06 (D-044): G-LISTEN-2 rounds 1-3 showed a slower attack than the recordings. On 40 P1 notes
@@ -756,7 +799,7 @@ struct Engine::Impl {
         double s = modal[i];
         s *= v.sumScale; // incoherent modal-sum normalisation (cached at build)
         // attack ramp (modal body only — round-3 onset decoupling)
-        s *= (1.0 - std::exp(-t / v.attackTau)) * v.amplitude;
+        s *= (t < v.delayS ? 0.0 : (1.0 - std::exp(-(t - v.delayS) / v.attackTau))) * v.amplitude;
         // Initial fast decay → sustain floor: a real plucked string sheds a
         // large share of its energy in the first few hundred milliseconds
         // (perceptually the "pluck" dies away) before settling into long
