@@ -38,6 +38,15 @@ if(EGB_HAS_AVX2)
     add_compile_options(-mavx2 -ffp-contract=off)
   endif()
 endif()
+# Floating-point contraction must also be off where the AVX2 flag does not apply (ARM64 builds): otherwise the compiler
+# fuses multiply-adds differently in the vector loop and in the tail loop, so the same note renders with last-bit
+# differences for different host block sizes (T-057 failed at block 37 on linux-arm64 and macos-arm64, D-046).
+if(NOT MSVC AND NOT EGB_HAS_AVX2)
+  check_cxx_compiler_flag("-ffp-contract=off" EGB_HAS_FP_CONTRACT_OFF)
+  if(EGB_HAS_FP_CONTRACT_OFF)
+    add_compile_options(-ffp-contract=off)
+  endif()
+endif()
 # An 8-double (AVX-512) modal path was measured here and rejected: on the
 # AVX-512 build host the 16-oscillator inner loop is SLOWER under ASan/UBSan
 # than the 4-double AVX2 path (73 s vs 62 s ASan; 104 s vs 86 s UBSan per
