@@ -30,8 +30,16 @@ for i, k in enumerate(key, 1):
 a = np.array(rows)
 names = ['10-90% attack time, ms', 'envelope peak after clip start, ms', 'envelope at clip start / peak', 'energy above 2 kHz, share of 0-50 ms, dB',
          'energy above 2 kHz, share of 0.2-0.7 s, dB', 'energy above 5 kHz, share of 0.2-0.7 s, dB', 'harmonic 2 level modulation, dB', 'harmonic 3 level modulation, dB'] + [f'harmonic {h} level re strongest (0.1-0.3 s), dB' for h in range(1, 7)]
-out = ['# Round 4 measurements on the written pairs (S-111, D-044)', '', 'Medians over the 12 pairs; "worse" counts pairs where the candidate is further from zero-difference than... see column.', '',
+out = ['# Round 5 measurements on the written pairs (S-112, D-045)', '', 'Medians over the 12 pairs; "worse" counts pairs where the candidate is further from zero-difference than... see column.', '',
        '| Measure | Reference | Candidate | Candidate higher in |', '|---|---|---|---|']
 for j, n in enumerate(names):
     out.append('| %s | %.2f | %.2f | %d/12 |' % (n, np.median(a[:, 0, j]), np.median(a[:, 1, j]), (a[:, 1, j] > a[:, 0, j]).sum()))
-open('reports/a06_round4_measurements.md', 'w').write('\n'.join(out) + '\n'); print('\n'.join(out[4:]))
+def prof(x):
+    e = np.array([np.sqrt(np.mean(x[int(t * fs):int((t + .001) * fs)] ** 2)) for t in np.arange(0, .04, .001)]); ref = np.sqrt(np.mean(x[int(.02 * fs):int(.04 * fs)] ** 2)); return 20 * np.log10(e / ref + 1e-6)
+PR = []; PC = []
+for i, k in enumerate(key, 1):
+    r, _ = sf.read(f'pairs/pair_{i}_{k}.wav'); c, _ = sf.read(f'pairs/pair_{i}_{"B" if k == "A" else "A"}.wav'); PR.append(prof(r)); PC.append(prof(c))
+PR = np.median(PR, axis=0); PC = np.median(PC, axis=0)
+out += ['', '## 1 ms RMS profile re the 20-40 ms level (dB, medians; candidate note starts at 5 ms)', '', '| ms | ' + ' | '.join(str(t) for t in range(0, 24, 2)) + ' |', '|---|' + '---|' * 12,
+        '| reference | ' + ' | '.join('%.0f' % PR[t] for t in range(0, 24, 2)) + ' |', '| candidate | ' + ' | '.join('%.0f' % PC[t] for t in range(0, 24, 2)) + ' |']
+open('reports/a07_round5_measurements.md', 'w').write('\n'.join(out) + '\n'); print('\n'.join(out[4:]))
