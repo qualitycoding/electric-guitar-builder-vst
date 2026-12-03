@@ -1,0 +1,69 @@
+{
+ "round": 4,
+ "seed": 20261115,
+ "threshold": 0.99,
+ "all_ge_threshold": true,
+ "min_corr": 1.0,
+ "pairs": [
+  {
+   "pair": 1,
+   "corr": 1.0,
+   "clip_start_minus_onset_ms": -5.0
+  },
+  {
+   "pair": 2,
+   "corr": 1.0,
+   "clip_start_minus_onset_ms": -5.0
+  },
+  {
+   "pair": 3,
+   "corr": 1.0,
+   "clip_start_minus_onset_ms": -5.0
+  },
+  {
+   "pair": 4,
+   "corr": 1.0,
+   "clip_start_minus_onset_ms": -5.0
+  },
+  {
+   "pair": 5,
+   "corr": 1.0,
+   "clip_start_minus_onset_ms": -5.0
+  },
+  {
+   "pair": 6,
+   "corr": 1.0,
+   "clip_start_minus_onset_ms": -5.0
+  },
+  {
+   "pair": 7,
+   "corr": 1.0,
+   "clip_start_minus_onset_ms": -5.0
+  },
+  {
+   "pair": 8,
+   "corr": 1.0,
+   "clip_start_minus_onset_ms": -5.0
+  },
+  {
+   "pair": 9,
+   "corr": 1.0,
+   "clip_start_minus_onset_ms": -5.0
+  },
+  {
+   "pair": 10,
+   "corr": 1.0,
+   "clip_start_minus_onset_ms": -5.0
+  },
+  {
+   "pair": 11,
+   "corr": 1.0,
+   "clip_start_minus_onset_ms": -5.0
+  },
+  {
+   "pair": 12,
+   "corr": 1.0,
+   "clip_start_minus_onset_ms": -5.0
+  }
+ ]
+}
