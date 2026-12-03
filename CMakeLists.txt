@@ -38,6 +38,15 @@ if(EGB_HAS_AVX2)
     add_compile_options(-mavx2 -ffp-contract=off)
   endif()
 endif()
+# Floating-point contraction must also be off where the AVX2 flag does not apply (ARM64 builds): otherwise the compiler
+# fuses multiply-adds differently in the vector loop and in the tail loop, so the same note renders with last-bit
+# differences for different host block sizes (T-057 failed at block 37 on linux-arm64 and macos-arm64, D-046).
+if(NOT MSVC AND NOT EGB_HAS_AVX2)
+  check_cxx_compiler_flag("-ffp-contract=off" EGB_HAS_FP_CONTRACT_OFF)
+  if(EGB_HAS_FP_CONTRACT_OFF)
+    add_compile_options(-ffp-contract=off)
+  endif()
+endif()
 # An 8-double (AVX-512) modal path was measured here and rejected: on the
 # AVX-512 build host the 16-oscillator inner loop is SLOWER under ASan/UBSan
 # than the 4-double AVX2 path (73 s vs 62 s ASan; 104 s vs 86 s UBSan per
@@ -52,20 +61,22 @@ endif()
 
 # Minimal JUCE module set, compiled directly (no juceaide/helper tools, so the
 # build works on non-executable mounts and minimal hosts). The full JUCE
-# add_subdirectory path with the VST3 target is used on desktop CI; see
-# cmake/Desktop.cmake.
+# add_subdirectory path with the VST3 target is the separate project in
+# plugin/CMakeLists.txt (D-046).
 add_library(egb_juce STATIC
   ${EGB_JUCE_DIR}/modules/juce_core/juce_core_CompilationTime.cpp
   ${EGB_JUCE_DIR}/modules/juce_core/juce_core.cpp
   ${EGB_JUCE_DIR}/modules/juce_events/juce_events.cpp
-  ${EGB_JUCE_DIR}/modules/juce_audio_basics/juce_audio_basics.cpp)
+  ${EGB_JUCE_DIR}/modules/juce_audio_basics/juce_audio_basics.cpp
+  ${EGB_JUCE_DIR}/modules/juce_audio_processors_headless/juce_audio_processors_headless.cpp)
 target_include_directories(egb_juce PUBLIC ${EGB_JUCE_DIR}/modules)
 file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/egb_AppConfig.h
 "#pragma once\n"
 "#define JUCE_GLOBAL_MODULE_SETTINGS_INCLUDED 1\n"
 "#define JUCE_MODULE_AVAILABLE_juce_core 1\n"
 "#define JUCE_MODULE_AVAILABLE_juce_events 1\n"
-"#define JUCE_MODULE_AVAILABLE_juce_audio_basics 1\n")
+"#define JUCE_MODULE_AVAILABLE_juce_audio_basics 1\n"
+"#define JUCE_MODULE_AVAILABLE_juce_audio_processors_headless 1\n")
 if(MSVC)
   target_compile_options(egb_juce PUBLIC /FI"${CMAKE_CURRENT_BINARY_DIR}/egb_AppConfig.h")
 else()
@@ -97,19 +108,21 @@ if(APPLE)
     ${EGB_JUCE_DIR}/modules/juce_core/juce_core.cpp
     ${EGB_JUCE_DIR}/modules/juce_events/juce_events.cpp
     ${EGB_JUCE_DIR}/modules/juce_audio_basics/juce_audio_basics.cpp
-    src/engine.cpp src/plugin_processor.cpp src/contract_main.cpp
+    ${EGB_JUCE_DIR}/modules/juce_audio_processors_headless/juce_audio_processors_headless.cpp
+    src/engine.cpp src/plugin_processor.cpp src/vst_processor.cpp src/param_access.cpp src/contract_main.cpp
     PROPERTIES LANGUAGE OBJCXX)
   target_link_libraries(egb_juce PUBLIC
     "-framework Cocoa" "-framework Carbon" "-framework IOKit"
     "-framework CoreServices" "-framework Security"
-    "-framework SystemConfiguration" "-framework Accelerate" pthread)
+    "-framework SystemConfiguration" "-framework Accelerate"
+    "-framework CoreAudio" "-framework CoreMIDI" "-framework AudioToolbox" pthread)
 else()
   if(NOT WIN32)
     target_link_libraries(egb_juce PUBLIC pthread dl rt)
   endif()
 endif()
 
-add_library(egb_core STATIC src/engine.cpp src/plugin_processor.cpp src/physics.cpp)
+add_library(egb_core STATIC src/engine.cpp src/plugin_processor.cpp src/physics.cpp src/vst_processor.cpp src/param_access.cpp)
 target_include_directories(egb_core PUBLIC include)
 target_link_libraries(egb_core PUBLIC egb_juce)
 

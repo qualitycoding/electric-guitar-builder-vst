@@ -9,6 +9,9 @@ Written at S-RETRO on 2026-12-03 from the records only (`EXECUTION_LOG.md`, `DEV
 - **Frozen tests:** release suite 52/52 (49 at the S-106 close plus T-053, T-054, T-055) with the reference cache present; ASan and UBSan 50 tests each, 0 findings; CI green on every job at the final head (`4c16bd7`, run 47096660631).
 - **Listening gate (G-LISTEN-2):** five rounds, scores 12, 12, 11, 11, 7 of 12 correct (limit 8); owner response `proceed` after round 5.
 
+## Addendum (2026-12-04): the retrospective missed the largest finding
+After the merge to the default branch the owner opened the Windows CI artefact and found an `.exe` where a VST was expected. **No VST3 plug-in existed in v1 or in this amendment**: the build had a facade class, a test binary and a demo tool, an orphaned `cmake/Desktop.cmake`, and CI artefacts that were copies of the committed `reports/` folder. This retrospective did not find it, and the "implementation is complete" claim at S-KNOW was wrong. It is corrected by D-046 (a real wrapper, a `plugin/` project, three VST3 CI jobs with pluginval, tests T-056 to T-061; results in `reports/a08_pluginval.md`) and recorded as `L-20261204T100000Z-plan-deliverable-never-built-and-never-checked` (recurrence of `L-20261004T102010Z-plan-controls-not-traced-to-delivery`, which the plan lists as applied at S-RETRO). The question the retrospective did not ask: for each deliverable the plan names, which CI artefact contains it?
+
 ## 1. What went wrong, and what was corrected (each with its lesson)
 | # | Problem | Correction | Lesson |
 |---|---|---|---|
@@ -24,6 +27,7 @@ Written at S-RETRO on 2026-12-03 from the records only (`EXECUTION_LOG.md`, `DEV
 | 1.10 | Newest CI run was the previous commit's | wait filtered on head SHA | L-20261203T101700Z-ci-run-must-be-matched-to-the-head-sha |
 | 1.11 | `popen` broke the Windows build | portable code | L-20261203T101900Z-popen-breaks-the-windows-build |
 | 1.12 | Extension granted without a number | assumption recorded | L-20261203T101800Z-extension-granted-without-a-number |
+| 1.13 | The VST3 deliverable was never built; CI artefacts were copies of the committed reports (found by the owner after the merge) | D-046, `plugin/`, three VST3 CI jobs, T-056..T-061; ci artefact step rewritten (PR #3) | L-20261204T100000Z-plan-deliverable-never-built-and-never-checked |
 
 **1a. Log and deviations.** `EXECUTION_LOG.md` has one row per step attempt for Amendment 03 (S-000 to S-112), and each gate result and each merge has a row. `DEVIATIONS.md` lacked rows for the review-step tier change, the pluginval and per-runner T-017 limits, the owner extension, the D-041 scripts and the missing `S-INTEGRATE`; they were added at S-RETRO (this is itself a `kind:process` finding, lesson 1.8). The diff of workflows and manifests against `plan/ENVIRONMENT.md`: `.github/workflows/ci.yml` gained the planned `frozen-manifest` job only; `CMakeLists.txt` gained the planned `egb_demo` target; `requirements-lock.txt` and every pin are unchanged; the JUCE provisioning substitution (codeload 403) was logged at S-000. No unexplained difference.
 
