@@ -76,6 +76,10 @@ class Physics(unittest.TestCase):
         """T-054 — Integration: D-044 the 10-90% rise of the 100 Hz envelope of the first 0.3 s of default-parameter notes (MIDI 45, 52, 59 at velocity 100) has a median between 4.0 and 8.5 ms (recordings: 6.3 ms)."""
         self.run_case("T-054")
 
+    def test_055(self):
+        """T-055 — Integration: D-045 a low pick-contact precursor (median -36..-24 dB re the steady level in 1-6 ms) precedes the string release, whose body has arrived by 14 ms."""
+        self.run_case("T-055")
+
 
 if __name__ == '__main__':
     unittest.main()

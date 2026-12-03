@@ -529,3 +529,27 @@ int t054() {
   check(rises[1] >= 4.0 && rises[1] <= 8.5, "median 10-90% rise between 4.0 and 8.5 ms");
   return failures ? 1 : 0;
 }
+
+// T-055 (D-045): a pick-contact precursor. Both recording sets (P1 and P2, direct input, onset-aligned) show a low,
+// noise-like lead-in at about -30 dB re the steady level (P1 median -31..-36 dB, P2 -26..-28 dB in 1 ms RMS windows)
+// that lasts about 7 ms before the string releases and the level jumps to full. The engine used to start at full
+// level at once. Measured on MIDI 45, 52 and 59 (velocity 100, default parameters, 44.1 kHz, note-on at 0 s):
+// median over the notes of the RMS in 1-6 ms re the RMS in 20-60 ms lies between -36 and -24 dB, and the RMS in
+// 14-20 ms is at least -4 dB re the same steady RMS (the body has arrived).
+int t055() {
+  std::cout << "T-055 a low pick-contact precursor precedes the string release (D-045)\n";
+  const double fs = 44100.0;
+  std::vector<double> pre, body;
+  for (int midi : {45, 52, 59}) {
+    const auto r = renderText(noteEvents(midi, 100, 1.4), egb::ParameterSnapshot{}, fs);
+    check(r.status == "ok" && r.monoPcm.size() >= (size_t)(0.1 * fs), "render ok for MIDI " + std::to_string(midi));
+    const double steady = rms(r.monoPcm, (size_t)(0.020 * fs), (size_t)(0.060 * fs));
+    pre.push_back(20.0 * std::log10(rms(r.monoPcm, (size_t)(0.001 * fs), (size_t)(0.006 * fs)) / steady));
+    body.push_back(20.0 * std::log10(rms(r.monoPcm, (size_t)(0.014 * fs), (size_t)(0.020 * fs)) / steady));
+  }
+  std::sort(pre.begin(), pre.end()); std::sort(body.begin(), body.end());
+  std::cout << "  median precursor (1-6 ms) re steady: " << pre[1] << " dB; body (14-20 ms): " << body[1] << " dB\n";
+  check(pre[1] >= -36.0 && pre[1] <= -24.0, "precursor between -36 and -24 dB re the steady level");
+  check(body[1] >= -4.0, "the body has arrived by 14 ms (>= -4 dB re steady)");
+  return failures ? 1 : 0;
+}

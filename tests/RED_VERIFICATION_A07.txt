@@ -1,0 +1,8 @@
+Amendment 07 (D-045) red verification, 2026-11-20. T-055 on the engine before the mechanism (modal body at full level from the note-on):
+  ok: render ok for MIDI 52
+  ok: render ok for MIDI 59
+  median precursor (1-6 ms) re steady: -1.14732 dB; body (14-20 ms): 0.305313 dB
+  ok: the body has arrived by 14 ms (>= -4 dB re steady)
+With the mechanism (body delayed 7 ms, precursor -30 dB re the estimated steady output):
+  median precursor (1-6 ms) re steady: -30.9528 dB; body (14-20 ms): 0.174587 dB
+  ok: both checks
