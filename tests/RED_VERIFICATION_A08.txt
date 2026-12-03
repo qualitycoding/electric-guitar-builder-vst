@@ -1,0 +1,49 @@
+Amendment 08 (D-046) red verification, 2026-12-04. egb::EgbVstProcessor replaced by a stub (no parameters, silent output, empty state, wrong host flags); plugin/ and the vst3 CI jobs absent. Contract binary, reference cache present:
+--- T-056
+T-056 host parameters mirror the 42 descriptors (D-046)
+FAIL: one host parameter per descriptor
+FAIL: parameter present: scale_length_mm
+FAIL: parameter present: fret_crown_height_mm
+FAIL: parameter present: fret_crown_width_mm
+exit: 1
+--- T-057
+T-057 processor output equals the headless render for any block size (D-046)
+FAIL: channel 0 bit-identical to the headless render at block 512
+FAIL: channel 0 bit-identical to the headless render at block 37
+FAIL: channel 0 bit-identical to the headless render at block 4096
+FAIL: mono output bit-identical to the headless render
+exit: 1
+--- T-058
+T-058 host parameter changes reach the engine (D-046)
+FAIL: parameters set before the first block equal a render with the same snapshot
+FAIL: automation at block 40 equals the facade's setParameters at block 40
+FAIL: audio before the automation equals the unautomated render
+exit: 1
+--- T-059
+T-059 state save and load through the host processor (D-046)
+FAIL: state blob has a plausible size
+FAIL: all 42 parameters equal after a round trip
+FAIL: the facade reads the processor's state
+FAIL: the processor reads the facade's state
+exit: 1
+--- T-060
+T-060 host contract and robustness of the processor (D-046)
+FAIL: plug-in name
+FAIL: instrument: accepts MIDI, produces none, not a MIDI effect
+FAIL: tail length covers the release
+FAIL: 5.1 output rejected
+exit: 139
+--- T-061 (before plugin/ and the CI jobs existed)
+T-061 VST3 plug-in project and CI jobs exist (D-046)
+FAIL: plugin/CMakeLists.txt exists
+FAIL: plug-in entry point creates the processor
+FAIL: the orphaned cmake/Desktop.cmake is gone
+FAIL: vst3-linux-x64: job present
+FAIL: vst3-windows-x64: job present
+FAIL: vst3-macos-arm64: job present
+FAIL: each VST3 job configures the plugin project
+FAIL: pluginval runs on the built plug-in
+FAIL: the .vst3 is uploaded
+exit: 1
+
+With the implementation: T-056..T-061 pass (release); the 52 earlier tests pass (T-010, T-014, T-017 included); T-021 and T-030 fail only until the sanitizer logs are regenerated and the manifest re-hashed.

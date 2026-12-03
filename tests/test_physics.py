@@ -1,5 +1,5 @@
 # FROZEN — DO NOT MODIFY (amendment 03, plan/DECISIONS.md D-020..D-030)
-"""Amendment 03 contract tests T-040..T-052 (T-053 added by D-042). Case logic: tests/physics/physics_cases.cpp
+"""Amendment 03 contract tests T-040..T-052 (T-053 added by D-042, T-054 by D-044, T-055 by D-045, T-056..T-061 by D-046). Case logic: tests/physics/physics_cases.cpp
 (frozen with this file). Expected values: research/spikes/physics_expected.json from
 research/spikes/physics_oracle.py."""
 import os, subprocess, unittest
@@ -79,6 +79,30 @@ class Physics(unittest.TestCase):
     def test_055(self):
         """T-055 — Integration: D-045 a low pick-contact precursor (median -36..-24 dB re the steady level in 1-6 ms) precedes the string release, whose body has arrived by 14 ms."""
         self.run_case("T-055")
+
+    def test_056(self):
+        """T-056 — Unit: D-046 the VST3 processor exposes one host parameter per descriptor (42) with the descriptor id, range, default, type and choice names."""
+        self.run_case("T-056")
+
+    def test_057(self):
+        """T-057 — Integration: D-046 the VST3 processor's default-parameter output is bit-identical to the headless render at block sizes 512, 37 and 4096, in stereo and mono."""
+        self.run_case("T-057")
+
+    def test_058(self):
+        """T-058 — Integration: D-046 host parameter changes, before the first block and between blocks, reach the engine exactly as ParameterSnapshot changes through setParameters."""
+        self.run_case("T-058")
+
+    def test_059(self):
+        """T-059 — Integration: D-046 state round trip through the VST3 processor, schema-1 migration, interchange with the facade, atomic rejection of corrupt, truncated, oversized and unknown-id state."""
+        self.run_case("T-059")
+
+    def test_060(self):
+        """T-060 — Integration: D-046 host contract (instrument flags, bus layouts, tail), unusual sample rates and block sizes, an unsupported rate without an exception, and 26 parameter combinations."""
+        self.run_case("T-060")
+
+    def test_061(self):
+        """T-061 — Integration: D-046 plugin/CMakeLists.txt (juce_add_plugin VST3 instrument), the entry point, no orphaned Desktop.cmake, and the three vst3 CI jobs with pluginval and an uploaded .vst3."""
+        self.run_case("T-061")
 
 
 if __name__ == '__main__':

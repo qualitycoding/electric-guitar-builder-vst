@@ -255,6 +255,19 @@ Branch: generation `gen-20261111T150746Z-guitar-physics-research`; implementatio
 - Gate: G-LISTEN-2 (round 5, the last round of the extension)
 - Relevant decisions/claims: D-045, D-044, D-043
 
+### S-113 VST3 plug-in (D-046)
+- Tier: Sonnet
+- Profile: software; audio=true
+- Depends on: D-046; owner finding of 2026-12-04
+- Inputs: D-046; T-056..T-061; `include/egb/VstProcessor.h`; `plan/ENVIRONMENT.md` (JUCE and pluginval pins)
+- Actions: 1. Implement `egb::EgbVstProcessor`, the parameter access helper, the allocation-free `validate`, the root CMake wiring (headless JUCE module, new sources, macOS frameworks) and delete `cmake/Desktop.cmake`. 2. Add `plugin/CMakeLists.txt` and `plugin/plugin_entry.cpp`. 3. Add the three `vst3-*` CI jobs (pluginval pinned by SHA-256). 4. Run T-056..T-061 and the full suite on release, ASan and UBSan; regenerate the sanitizer logs. 5. Push; read the three jobs through the REST API; fix the processor until pluginval at strictness 5 passes on all three; download the artefacts and check each contains the `.vst3` bundle with the platform binary. 6. Record the pluginval result per platform in `reports/a08_pluginval.md`.
+- Outputs: `src/vst_processor.cpp`; `src/param_access.cpp`; `plugin/`; `.github/workflows/ci.yml`; `reports/a08_pluginval.md`; sanitizer logs
+- Evidence produced: T-056..T-061; pluginval results; CI artefacts
+- Done when: all tests pass; the three `vst3-*` jobs are green with pluginval at strictness 5; each uploaded artefact holds a `.vst3` bundle; `reports/a08_pluginval.md` names the run IDs.
+- On failure: a pluginval failure is a processor fix, never an exclusion (D-010); a frozen test failing is a `TEST_CHALLENGE.md`.
+- Gate: none
+- Relevant decisions/claims: D-046, D-005, D-010
+
 ### S-RETRO Retrospective
 - Tier: Opus (fresh context)
 - Profile: software; audio=true

@@ -109,3 +109,10 @@ Unchanged from v1: every declared platform maps to its CI job (linux-x64, window
 | T-053 | Integration: D-042 upper partials beat inside a one-second note (median residual level modulation of harmonics 2 and 3 between 0.3 and 2.5 dB, fundamental <= 0.15 dB). | S-109 |
 | T-054 | Integration: D-044 the 10-90% rise of the 100 Hz envelope of the first 0.3 s of default-parameter notes has a median between 4.0 and 8.5 ms (recordings: 6.3 ms). | S-111 |
 | T-055 | Integration: D-045 a low pick-contact precursor (median -36..-24 dB re the steady level in 1-6 ms) precedes the string release, whose body has arrived by 14 ms. | S-112 |
+| T-056 | Unit: D-046 the VST3 processor exposes one host parameter per descriptor (42) with id, range, default, type and choice names. | S-113 |
+| T-057 | Integration: D-046 the VST3 processor's default output is bit-identical to the headless render at block sizes 512, 37 and 4096, stereo and mono. | S-113 |
+| T-058 | Integration: D-046 host parameter changes, before the first block and between blocks, reach the engine exactly as `setParameters` does. | S-113 |
+| T-059 | Integration: D-046 state round trip, schema-1 migration, interchange with the facade, atomic rejection of bad state. | S-113 |
+| T-060 | Integration: D-046 host contract, unusual sample rates and block sizes, unsupported rate without an exception, 26 parameter combinations. | S-113 |
+| T-061 | Integration: D-046 `plugin/` project, entry point, three `vst3-*` CI jobs with pluginval and an uploaded `.vst3`. | S-113 |
+
