@@ -6,7 +6,7 @@ supersedes: []
 recurrence_of: null
 occurrences: 1
 severity: High
-tags: [domain:audio, tech:cpp, phase:implementation, kind:implementer-mistake]
+tags: [domain:audio, tech:cpp, phase:implementation, kind:verification-gap]
 recorded_by: implementer
 run: 20261111T150746Z-guitar-physics-research
 recorded_at: 2026-11-20T15:00:00Z
