@@ -64,3 +64,4 @@ Format: UTC | step | attempt | result | commit | note
 - 2026-12-03T13:03:18Z | S-LISTEN-2 | 5 | gate result | (this commit) | G-LISTEN-2 round 5: 7/12 correct (p=0.387), score condition <=8/12 met; remarks: much more difficult to distinguish; demo realism (Q2/Q3) and the decision (Q4) not yet given -> awaiting owner response
 - 2026-12-03T13:09:11Z | S-LISTEN-2 | 5 | gate closed: proceed | (this commit) | owner response proceed (demos acceptable); G-LISTEN-2 closed after five rounds
 - 2026-12-03T13:12:33Z | S-RETRO | 1 | pass | (this commit) | RETROSPECTIVE.md; 10 new lessons (+1 kind:protocol) and 5 knowledge items; 5 v1 entries normalised; source register row 29 (Zenodo, licence read from API); 5 DEVIATIONS rows added; schema check exits 0 over lessons/ and knowledge/
+- 2026-12-03T13:12:46Z | S-KNOW | 1 | halt at G-003 | (this commit) | GATE-G-003.md written: 24 lessons and 34 knowledge items, source register 29 sources (3 none stated, 7 unknown); nothing pushed
